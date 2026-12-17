@@ -1,0 +1,20 @@
+{
+  "appId": "com.myovertimebd.app",
+  "appName": "My Overtime BD",
+  "webDir": "out",
+  "bundledWebRuntime": false,
+  "server": {
+    "androidScheme": "https"
+  },
+  "plugins": {
+    "SplashScreen": {
+      "launchShowDuration": 1200,
+      "backgroundColor": "#05050a",
+      "showSpinner": false
+    },
+    "StatusBar": {
+      "style": "DARK",
+      "backgroundColor": "#05050a"
+    }
+  }
+}

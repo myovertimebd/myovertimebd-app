@@ -1,0 +1,299 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {
+  calculateEntry,
+  calculateMonth,
+  entriesToCsv,
+  escapeHtml,
+  formatDigits,
+  getAutoBills,
+  getBanglaDate,
+  getHoliday,
+  getNextPrayerKey,
+  getPaydayCountdown,
+  getUpcomingHolidays,
+  holidaysForYear,
+  isEidAzhaSeason,
+  makeEntryId,
+  numberToWordsBn,
+  numberToWordsEn,
+  settingsForMonth,
+  withNewSalary,
+} from "../app/lib/pay.mjs";
+import {
+  calculateAnnualIncrement,
+  calculateEarnedLeave,
+  calculateFestivalBonus,
+  calculateFinalSettlement,
+  calculateFlexibleSalary,
+  calculateGazette2023,
+  calculateMaternityLeave,
+  calculateOvertimePay,
+  calculateRmg2026,
+  calculateSalaryBreakdown,
+  checkCondition4,
+} from "../app/lib/salary-calculator.mjs";
+import { generatePaySlipHTML } from "../app/components/PaySlip.js";
+
+test("withNewSalary preserves future records when editing an earlier month", () => {
+  const initial = {
+    gross: 17000,
+    basic: 9180,
+    house: 4590,
+    medical: 1000,
+    transport: 730,
+    food: 1500,
+    allowance: 3230,
+    bonus: 725,
+    hourlyRate: 88.27,
+    salaryStructure: "rmg-2026",
+    salaryHistory: [
+      { from: "2026-12", gross: 17000, basic: 9180, house: 4590, medical: 1000, transport: 730, food: 1500, allowance: 3230, bonus: 725, hourlyRate: 88.27, salaryStructure: "rmg-2026" },
+      { from: "2027-01", gross: 19202, basic: 10648, house: 5324, medical: 1000, transport: 730, food: 1500, allowance: 3230, bonus: 725, hourlyRate: 102.38, salaryStructure: "rmg-2026" },
+    ],
+  };
+
+  const editedDec = { ...initial.salaryHistory[0], gross: 17500, basic: 9513, house: 4757, hourlyRate: 91.47 };
+  const updated = withNewSalary(initial, editedDec, "2026-12");
+
+  assert.equal(updated.salaryHistory.length, 2);
+  assert.equal(updated.salaryHistory[0].from, "2026-12");
+  assert.equal(updated.salaryHistory[0].gross, 17500);
+  assert.equal(updated.salaryHistory[1].from, "2027-01");
+  assert.equal(updated.salaryHistory[1].gross, 19202);
+  assert.equal(updated.gross, 19202);
+  assert.equal(settingsForMonth(updated, "2026-12").gross, 17500);
+  assert.equal(settingsForMonth(updated, "2027-02").gross, 19202);
+});
+
+test("withNewSalary initializes history when empty and sorts out-of-order inserts", () => {
+  const base = { gross: 12500, basic: 6700, house: 3350, medical: 750, transport: 450, food: 1250, allowance: 2450, bonus: 500, hourlyRate: 64.42, salaryStructure: "gazette-2023" };
+  const next = withNewSalary(base, { ...base, gross: 17000, basic: 9180, house: 4590, hourlyRate: 88.27, salaryStructure: "rmg-2026" }, "2026-12");
+  assert.equal(next.salaryHistory.length, 2);
+  assert.equal(settingsForMonth(next, "2026-11").gross, 12500);
+  assert.equal(settingsForMonth(next, "2026-12").gross, 17000);
+});
+
+test("calculateRmg2026, Gazette 2023, Apprentice, flexible & overtime helpers", () => {
+  const g4 = calculateRmg2026(17000);
+  assert.equal(g4.basic, 9180);
+  assert.equal(g4.house, 4590);
+  assert.equal(g4.medical, 1000);
+  assert.equal(g4.transport, 730);
+  assert.equal(g4.food, 1500);
+  assert.equal(g4.allowance, 3230);
+  assert.equal(g4.hourlyRate, 88.27);
+  assert.deepEqual(calculateSalaryBreakdown({ mode: "rmg-2026", gross: 17000 }), g4);
+
+  const app26 = calculateRmg2026(13505);
+  assert.equal(app26.consolidated, true);
+  assert.equal(app26.allowance, 0);
+
+  const g23 = calculateGazette2023(12500);
+  assert.equal(g23.medical, 750);
+  assert.equal(g23.transport, 450);
+  assert.equal(g23.food, 1250);
+  assert.deepEqual(calculateSalaryBreakdown({ mode: "gazette-2023", gross: 12500 }), g23);
+
+  const app23 = calculateGazette2023(9875);
+  assert.equal(app23.consolidated, true);
+
+  const flex = calculateFlexibleSalary({ basic: 10400, house: 5200, medical: 1000, transport: 730, food: 1500 });
+  assert.equal(flex.gross, 18830);
+  assert.equal(flex.hourlyRate, 100);
+
+  assert.equal(calculateOvertimePay(4, 88.274).total, 353.08);
+});
+
+test("Condition #4 guarantees at least +2,000 raise over 2023 gross", () => {
+  const resLow = checkCondition4({ prev2023Gross: 12500, gradeFloorGross: 17000 });
+  assert.equal(resLow.guaranteedGross, 17000);
+  assert.equal(resLow.triggeredByCondition4, false);
+
+  const resHigh = checkCondition4({ prev2023Gross: 16000, gradeFloorGross: 17000 });
+  assert.equal(resHigh.guaranteedGross, 18000);
+  assert.equal(resHigh.triggeredByCondition4, true);
+  assert.equal(resHigh.raiseFrom2023, 2000);
+});
+
+test("5% annual increment compounds basic cleanly", () => {
+  const plan = calculateAnnualIncrement({ gross: 17000, pct: 5, years: 3, mode: "rmg-2026" });
+  assert.equal(plan.projections.length, 3);
+  assert.equal(plan.projections[0].basic, 9639);
+  assert.equal(plan.projections[0].gross, 9639 + 4820 + 3230);
+});
+
+test("2026 and 2027 BD holidays reflect official updates and remove March 17", () => {
+  const h2026 = holidaysForYear(2026);
+  const h2027 = holidaysForYear(2027);
+  assert.equal(h2026["2-17"], undefined);
+  assert.equal(h2027["2-17"], undefined);
+  assert.equal(h2027["2-8"], "Eid-ul-Fitr");
+  assert.equal(h2027["2-9"], "Eid-ul-Fitr");
+  assert.equal(h2027["4-15"], "Eid-ul-Azha");
+  assert.equal(h2027["4-16"], "Eid-ul-Azha");
+  assert.equal(h2027["9-9"], "Durga Puja (Mahanabami)");
+  assert.equal(h2027["9-10"], "Bijoya Dashami");
+  assert.equal(h2027["10-7"], "National Solidarity Day");
+
+  const next = getUpcomingHolidays(new Date(2026, 11, 15), 2);
+  assert.equal(next[0].engName, "Victory Day");
+  assert.equal(next[0].diff, 1);
+  assert.equal(next[1].engName, "Christmas");
+});
+
+test("getBanglaDate and getPaydayCountdown handle boundaries properly", () => {
+  const boishakh = getBanglaDate(new Date(2026, 3, 14)); // Apr 14, 2026
+  assert.equal(boishakh.day, 1);
+  assert.equal(boishakh.monthIndex, 0);
+  assert.equal(boishakh.year, 1433);
+
+  const chaitraEnd = getBanglaDate(new Date(2026, 3, 13)); // Apr 13, 2026
+  assert.equal(chaitraEnd.monthIndex, 11);
+  assert.equal(chaitraEnd.year, 1432);
+
+  assert.equal(getPaydayCountdown(new Date(2026, 11, 15), 7), 23);
+  assert.equal(getPaydayCountdown(new Date(2026, 11, 7), 7), 0);
+  assert.equal(getPaydayCountdown(new Date(2026, 11, 2), 7), 5);
+});
+
+test("isEidAzhaSeason, calculateEntry, and calculateMonth('all') work cleanly", () => {
+  assert.equal(isEidAzhaSeason(new Date(2026, 4, 28)), true);
+  assert.equal(isEidAzhaSeason(new Date(2027, 4, 17)), true);
+  assert.equal(isEidAzhaSeason(new Date(2026, 11, 15)), false);
+
+  const settings = { gross: 17000, bonus: 725, hourlyRate: 100, tiffinRate: 30, nightRate: 50, holidayMultiplier: 2 };
+  const entries = [
+    { id: "1", date: "2026-12-16", type: "work", ot: 4, tiffin: true, night: false, friday: 0 },
+    { id: "2", date: "2026-12-15", type: "eid-bonus", amount: 5000 },
+    { id: "3", date: "2026-11-10", ot: 2, tiffin: false, night: false, friday: 0 }, // legacy entry without type
+  ];
+  assert.equal(getHoliday(new Date(2026, 11, 16)), "Victory Day");
+  assert.equal(calculateEntry(entries[0], settings).total, 830);
+  assert.equal(calculateMonth(entries, settings, "2026-12").grandTotal, 17000 + 725 + 830 + 5000);
+  assert.equal(calculateMonth(entries, settings, "all").grandTotal, 830 + 5000 + 200);
+});
+
+test("escapeHtml, amount-in-words, and generatePaySlipHTML escape safely", () => {
+  assert.equal(escapeHtml("R&D O'Brien <script>"), "R&amp;D O&#39;Brien &lt;script&gt;");
+  assert.equal(numberToWordsEn(17725), "Seventeen Thousand Seven Hundred Twenty Five Taka Only");
+  assert.equal(numberToWordsBn(17725), "সতেরো হাজার সাত শত পঁচিশ টাকা মাত্র");
+
+  const html = generatePaySlipHTML(
+    { year: 2026, monthIndex: 11 },
+    [{ id: "1", date: "2026-12-16", type: "work", ot: 4, tiffin: true, night: false, friday: 0 }],
+    { name: "R&D <script>alert(1)</script>", floor: "Line O'Neil", salaryStructure: "rmg-2026", gross: 17000, basic: 9180, house: 4590, medical: 1000, transport: 730, food: 1500, bonus: 725, hourlyRate: 88.27, tiffinRate: 30, nightRate: 50, holidayMultiplier: 2 }
+  );
+  assert.ok(html.includes("R&amp;D &lt;script&gt;alert(1)&lt;/script&gt;"));
+  assert.ok(html.includes("Line O&#39;Neil"));
+  assert.ok(!html.includes("<script>alert(1)</script>"));
+  assert.ok(html.includes("DIFE Helpline: 16357"));
+  assert.ok(html.includes("কথায়:"));
+});
+
+test("formatDigits, getNextPrayerKey, and entriesToCsv handle edge cases", () => {
+  assert.equal(formatDigits("৳19,630", false), "৳19,630");
+  assert.equal(formatDigits("৳19,630", true), "৳১৯,৬৩০");
+
+  const prayers = { Fajr: "05:13 AM", Dhuhr: "11:58 AM", Asr: "03:45 PM", Maghrib: "05:15 PM", Isha: "06:35 PM" };
+  assert.equal(getNextPrayerKey(prayers, new Date(2026, 11, 15, 10, 0)), "Dhuhr");
+  assert.equal(getNextPrayerKey(prayers, new Date(2026, 11, 15, 17, 0)), "Maghrib");
+  assert.equal(getNextPrayerKey(prayers, new Date(2026, 11, 15, 22, 0)), "Fajr");
+  assert.equal(getNextPrayerKey({ Fajr: "05:15", Dhuhr: "12:00", Asr: "16:00", Maghrib: "17:20", Isha: "18:45" }, new Date(2026, 11, 15, 13, 30)), "Asr");
+
+  const csv = entriesToCsv(
+    [
+      { id: "1", date: "2026-12-16", type: "work", ot: 4, tiffin: true, night: false, friday: 0 },
+      { id: "2", date: "2026-12-17", type: "=CMD()", ot: 0, amount: 500 },
+    ],
+    { gross: 17000, bonus: 725, hourlyRate: 100, tiffinRate: 30, nightRate: 50, holidayMultiplier: 2 }
+  );
+  assert.ok(csv.startsWith("\uFEFF"));
+  assert.ok(csv.includes('"2026-12-16","work","4","2","800","Yes","30","No","0","0","0","0","830"'));
+  assert.ok(csv.includes('"\'=CMD()"'));
+});
+
+test("getAutoBills enforces 0-3h none, 4-6h tiffin only, 7h+ tiffin + night", () => {
+  for (const h of [0, 1, 2, 3, 3.5, 3.9]) {
+    assert.deepEqual(getAutoBills(h), { tiffin: false, night: false }, `failed at ${h}h`);
+  }
+  for (const h of [4, 4.5, 5, 6, 6.5, 6.9]) {
+    assert.deepEqual(getAutoBills(h), { tiffin: true, night: false }, `failed at ${h}h`);
+  }
+  for (const h of [7, 7.5, 8, 10, 12]) {
+    assert.deepEqual(getAutoBills(h), { tiffin: true, night: true }, `failed at ${h}h`);
+  }
+  assert.deepEqual(getAutoBills(5, { tiffinMinHours: 3, nightMinHours: 5 }), { tiffin: true, night: true });
+});
+
+test("makeEntryId generates unique date-prefixed IDs", () => {
+  const a = makeEntryId("2026-12-15");
+  const b = makeEntryId("2026-12-15");
+  assert.ok(a.startsWith("2026-12-15-"));
+  assert.notEqual(a, b);
+});
+
+test("Labor Law Toolkit calculators (EL, Maternity, Festival Bonus, Final Settlement)", () => {
+  const el = calculateEarnedLeave({ workDays: 270, gross: 18000 });
+  assert.equal(el.earnedDays, 15);
+  assert.equal(el.encashmentAmount, 9000);
+
+  const mat = calculateMaternityLeave({ gross: 18000, expectedDeliveryDate: "2027-03-01" });
+  assert.equal(mat.totalDays, 112);
+  assert.equal(mat.estimatedBenefit, 67200);
+  assert.equal(mat.startDate, "2027-01-04");
+  assert.equal(mat.endDate, "2027-04-26");
+
+  assert.equal(calculateFestivalBonus({ basic: 9180, serviceMonths: 12 }).bonusAmount, 9180);
+  assert.equal(calculateFestivalBonus({ basic: 9180, serviceMonths: 6 }).bonusAmount, 4590);
+  assert.equal(calculateFestivalBonus({ basic: 10000, serviceMonths: 2, customPct: 40 }).bonusAmount, 4000);
+
+  const fsResign = calculateFinalSettlement({ basic: 9000, gross: 18000, yearsOfService: 6, remainingElDays: 10, pendingSalary: 2000, mode: "resign" });
+  assert.equal(fsResign.daysPerYear, 14);
+  assert.equal(fsResign.serviceBenefit, 25200);
+  assert.equal(fsResign.elEncashment, 6000);
+  assert.equal(fsResign.totalSettlement, 33200);
+
+  const fsTerm = calculateFinalSettlement({ basic: 9000, gross: 18000, yearsOfService: 3, remainingElDays: 5, pendingSalary: 0, mode: "termination" });
+  assert.equal(fsTerm.daysPerYear, 30);
+  assert.equal(fsTerm.serviceBenefit, 27000);
+});
+
+import { calculatePunchOt, comparePaySlip, hashPin } from "../app/lib/pay.mjs";
+
+test("v3.5.0: advance/deduction reduce net grandTotal, punch-in/out OT, mismatch checker & PIN hash", async () => {
+  const settings = { gross: 17000, bonus: 725, hourlyRate: 100, tiffinRate: 30, nightRate: 50, holidayMultiplier: 2 };
+  const entries = [
+    { id: "1", date: "2026-12-15", type: "work", ot: 4, tiffin: true, night: false, friday: 0 },
+    { id: "2", date: "2026-12-16", type: "advance", amount: 2000 },
+    { id: "3", date: "2026-12-17", type: "deduction", amount: 10 },
+  ];
+  const m = calculateMonth(entries, settings, "2026-12");
+  assert.equal(m.grossTotal, 17000 + 725 + 430);
+  assert.equal(m.deductions, 2010);
+  assert.equal(m.grandTotal, 17000 + 725 + 430 - 2010);
+
+  const csv = entriesToCsv(entries, settings);
+  assert.ok(csv.includes('"Deduction (BDT)"'));
+  assert.ok(csv.includes('"\'-2000"'));
+
+  const day = calculatePunchOt({ punchIn: "08:00", punchOut: "19:30", breakMinutes: 60, regularHours: 8 });
+  assert.equal(day.totalWorkedHours, 10.5);
+  assert.equal(day.otHours, 2.5);
+  assert.equal(day.isOvernight, false);
+
+  const night = calculatePunchOt({ punchIn: "22:00", punchOut: "09:00", breakMinutes: 60, regularHours: 8 });
+  assert.equal(night.isOvernight, true);
+  assert.equal(night.otHours, 2);
+
+  assert.equal(comparePaySlip({ expectedNet: 16145, actualSlip: 16145 }).status, "match");
+  assert.equal(comparePaySlip({ expectedNet: 16145, actualSlip: 15500 }).status, "short");
+  assert.equal(comparePaySlip({ expectedNet: 16145, actualSlip: 15500 }).diff, -645);
+  assert.equal(comparePaySlip({ expectedNet: 16145, actualSlip: 16500 }).status, "extra");
+
+  const h1 = await hashPin("1234");
+  const h2 = await hashPin("1234");
+  const h3 = await hashPin("9876");
+  assert.equal(h1, h2);
+  assert.notEqual(h1, h3);
+});
