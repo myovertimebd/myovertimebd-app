@@ -140,8 +140,9 @@ function AddEntryForm({ context, setActiveTab }) {
       <form className="glass-form" onSubmit={(e) => e.preventDefault()}>
         <div className="glass-card form-card">
           <div className="form-group">
-            <label>{t("এন্ট্রির ধরন", "Entry Type")}</label>
+            <label htmlFor="entry-type">{t("এন্ট্রির ধরন", "Entry Type")}</label>
             <select
+              id="entry-type"
               value={type}
               onChange={(e) => setType(e.target.value)}
               style={{ width: "100%", padding: "12px", borderRadius: "8px" }}
@@ -157,14 +158,14 @@ function AddEntryForm({ context, setActiveTab }) {
           </div>
 
           <div className="form-group">
-            <label>{t("তারিখ", "Date")}</label>
-            <input type="date" value={date} onChange={(e) => setDate(e.target.value)} required />
+            <label htmlFor="entry-date">{t("তারিখ", "Date")}</label>
+            <input id="entry-date" type="date" value={date} onChange={(e) => setDate(e.target.value)} required />
           </div>
 
           {type === "work" && (
             <div id="group-work">
               <div className="form-group">
-                <label style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "6px" }}>
+                <label htmlFor="entry-ot" style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "6px" }}>
                   <span>{t("ওভারটাইম (ঘণ্টা)", "Overtime (Hours)")}</span>
                   <span style={{ display: "inline-flex", alignItems: "center", gap: "4px" }}>
                   <button
@@ -222,15 +223,15 @@ function AddEntryForm({ context, setActiveTab }) {
                     <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 0.7fr", gap: "6px", marginBottom: "8px" }}>
                       <div>
                         <small style={{ color: "#aaa" }}>{t("পাঞ্চ-ইন", "In")}</small>
-                        <input type="time" value={punchIn} onChange={(e) => setPunchIn(e.target.value)} style={{ padding: "6px", fontSize: "0.8rem" }} />
+                        <input type="time" aria-label={t("পাঞ্চ-ইন সময়", "Punch-in time")} value={punchIn} onChange={(e) => setPunchIn(e.target.value)} style={{ padding: "6px", fontSize: "0.8rem" }} />
                       </div>
                       <div>
                         <small style={{ color: "#aaa" }}>{t("পাঞ্চ-আউট", "Out")}</small>
-                        <input type="time" value={punchOut} onChange={(e) => setPunchOut(e.target.value)} style={{ padding: "6px", fontSize: "0.8rem" }} />
+                        <input type="time" aria-label={t("পাঞ্চ-আউট সময়", "Punch-out time")} value={punchOut} onChange={(e) => setPunchOut(e.target.value)} style={{ padding: "6px", fontSize: "0.8rem" }} />
                       </div>
                       <div>
                         <small style={{ color: "#aaa" }}>{t("বিরতি(মি.)", "Break")}</small>
-                        <input type="number" min="0" value={breakMin} onChange={(e) => setBreakMin(e.target.value)} style={{ padding: "6px", fontSize: "0.8rem" }} />
+                        <input type="number" min="0" aria-label={t("বিরতির সময় মিনিটে", "Break minutes")} value={breakMin} onChange={(e) => setBreakMin(e.target.value)} style={{ padding: "6px", fontSize: "0.8rem" }} />
                       </div>
                     </div>
                     <button
@@ -254,8 +255,8 @@ function AddEntryForm({ context, setActiveTab }) {
                 )}
                 <div className="input-with-icon" style={{ position: "relative" }}>
                   <i className="ri-time-line" style={{ position: "absolute", left: "15px", top: "15px", color: "#888" }}></i>
-                  <input type="number" value={ot} onChange={handleOtChange} placeholder="0" step="0.5" style={{ paddingLeft: "45px" }} />
-                  <small style={{ color: "#aaa", display: "block", marginTop: "5px", lineHeight: 1.45 }}>
+                  <input id="entry-ot" aria-describedby="entry-ot-help" type="number" min="0" max="24" value={ot} onChange={handleOtChange} placeholder="0" step="0.5" style={{ paddingLeft: "45px" }} />
+                  <small id="entry-ot-help" style={{ color: "#aaa", display: "block", marginTop: "5px", lineHeight: 1.45 }}>
                     * {t(`০–${tiffinMin - 1} ঘণ্টা: কোনো বিল নেই • ${tiffinMin}–${nightMin - 1} ঘণ্টা: অটো টিফিন • ${nightMin}+ ঘণ্টা: টিফিন + নাইট দুটোই`, `0–${tiffinMin - 1}h: None • ${tiffinMin}–${nightMin - 1}h: Auto Tiffin • ${nightMin}+h: Tiffin + Night`)}
                   </small>
                   {ot !== "" && (
@@ -271,16 +272,16 @@ function AddEntryForm({ context, setActiveTab }) {
               </div>
 
               <div className="form-row">
-                <div className="checkbox-card" onClick={() => setTiffin(!tiffin)}>
-                  <input type="checkbox" checked={tiffin} readOnly />
-                  <label>
+                <div className="checkbox-card">
+                  <input id="entry-tiffin" type="checkbox" checked={tiffin} onChange={(event) => setTiffin(event.target.checked)} />
+                  <label htmlFor="entry-tiffin">
                     <i className="ri-restaurant-line"></i>
                     Tiffin (+{settings.tiffinRate ?? 30})
                   </label>
                 </div>
-                <div className="checkbox-card" onClick={() => setNight(!night)}>
-                  <input type="checkbox" checked={night} readOnly />
-                  <label>
+                <div className="checkbox-card">
+                  <input id="entry-night" type="checkbox" checked={night} onChange={(event) => setNight(event.target.checked)} />
+                  <label htmlFor="entry-night">
                     <i className="ri-moon-clear-line"></i>
                     Night (+{settings.nightRate ?? 50})
                   </label>
@@ -288,10 +289,10 @@ function AddEntryForm({ context, setActiveTab }) {
               </div>
 
               <div className="form-group" style={{ marginTop: "15px" }}>
-                <label>{t("শুক্রবার বিল (প্রযোজ্য হলে)", "Friday Bill (if applicable)")}</label>
+                <label htmlFor="entry-friday">{t("শুক্রবার বিল (প্রযোজ্য হলে)", "Friday Bill (if applicable)")}</label>
                 <div className="input-with-icon" style={{ position: "relative" }}>
                   <i className="ri-money-dollar-circle-line" style={{ position: "absolute", left: "15px", top: "15px", color: "#888" }}></i>
-                  <input type="number" value={friday} onChange={(e) => setFriday(e.target.value)} placeholder="0" style={{ paddingLeft: "45px" }} />
+                  <input id="entry-friday" type="number" min="0" value={friday} onChange={(e) => setFriday(e.target.value)} placeholder="0" style={{ paddingLeft: "45px" }} />
                 </div>
               </div>
             </div>
@@ -300,8 +301,8 @@ function AddEntryForm({ context, setActiveTab }) {
           {type !== "work" && (
             <div id="group-amount">
               <div className="form-group">
-                <label>{t("পরিমাণ (৳)", "Amount (৳)")}</label>
-                <input type="number" value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="0" />
+                <label htmlFor="entry-amount">{t("পরিমাণ (৳)", "Amount (৳)")}</label>
+                <input id="entry-amount" type="number" min="0" value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="0" />
               </div>
             </div>
           )}
