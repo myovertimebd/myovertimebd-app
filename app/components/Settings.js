@@ -1,10 +1,10 @@
 "use client";
 
 import { useState } from "react";
-import { Capacitor } from "@capacitor/core";
-import { Directory, Filesystem } from "@capacitor/filesystem";
-import { Share } from "@capacitor/share";
+import { Capacitor, registerPlugin } from "@capacitor/core";
 import { useAppContext } from "../AppContext";
+
+const BackupExport = registerPlugin("BackupExport");
 import {
   RMG_2023_GRADES,
   RMG_2026_GRADES,
@@ -75,19 +75,9 @@ function SettingsForm({ context }) {
 
     try {
       if (Capacitor.isNativePlatform()) {
-        // Android WebView does not consistently honor <a download> for Blob URLs.
-        // Save to app cache, then use the native share sheet so users can choose Files or Drive.
-        const { uri } = await Filesystem.writeFile({
-          path: fileName,
-          data: json,
-          directory: Directory.Cache,
-        });
-        await Share.share({
-          title: t("My Overtime ব্যাকআপ", "My Overtime Backup"),
-          text: t("এই JSON ফাইলটি Files বা Drive-এ সেভ করুন।", "Save this JSON file to Files or Drive."),
-          url: uri,
-          dialogTitle: t("ব্যাকআপ কোথায় সেভ করবেন", "Save backup with"),
-        });
+        // Use Android's Storage Access Framework so the user chooses a real save location.
+        const saved = await BackupExport.saveJson({ content: json, fileName });
+        if (saved?.cancelled) return;
       } else {
         const blob = new Blob([json], { type: "application/json;charset=utf-8" });
         const url = URL.createObjectURL(blob);
@@ -106,7 +96,7 @@ function SettingsForm({ context }) {
       await showDialog({
         title: t("ব্যাকআপ প্রস্তুত", "Backup ready"),
         message: Capacitor.isNativePlatform()
-          ? t("শেয়ার মেনুতে Files বা Drive বেছে JSON ফাইলটি সেভ করুন।", "Choose Files or Drive in the share menu to save the JSON file.")
+          ? t("নির্বাচিত ফোল্ডারে JSON ব্যাকআপ সেভ হয়েছে।", "JSON backup was saved in the folder you selected.")
           : t("JSON ব্যাকআপ ডাউনলোড শুরু হয়েছে। Downloads ফোল্ডারে দেখুন।", "JSON backup download started. Check your Downloads folder."),
         type: "success",
       });
@@ -593,8 +583,8 @@ function SettingsForm({ context }) {
           </div>
           <p style={{ fontSize: "0.8rem", color: "#ccc", marginBottom: "12px", lineHeight: 1.6 }}>
             {t(
-              "কোনো সার্ভার, অ্যাকাউন্ট বা লগইন নেই। আপনার সব হিসাব শুধু এই ফোনেই সেভ থাকে। Backup চাপলে Android share menu বা browser download খুলবে; Files/Drive-এ নিজে সেভ করুন।",
-              "No server, account, or login. Records stay on this phone. Tap Backup, then save the JSON through Android sharing or your browser download."
+              "কোনো সার্ভার, অ্যাকাউন্ট বা লগইন নেই। আপনার সব হিসাব শুধু এই ফোনেই সেভ থাকে। Backup চাপলে Android-এর Save dialog বা browser download খুলবে; ফাইলের জায়গা নিজে বেছে নিন।",
+              "No server, account, or login. Records stay on this phone. Tap Backup, then choose a save location in Android or your browser."
             )}
           </p>
           <div style={{ display: "flex", gap: "10px", flexWrap: "wrap" }}>
