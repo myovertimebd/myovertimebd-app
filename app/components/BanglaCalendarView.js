@@ -153,9 +153,7 @@ export default function BanglaCalendarView({ onClose }) {
           position: fixed;
           inset: 0;
           z-index: 10000;
-          display: flex;
-          align-items: center;
-          justify-content: center;
+          display: block;
           overflow-y: auto;
           overscroll-behavior: contain;
           box-sizing: border-box;
@@ -167,8 +165,7 @@ export default function BanglaCalendarView({ onClose }) {
         .calendar-card {
           box-sizing: border-box;
           width: min(100%, 420px);
-          max-height: calc(100dvh - 24px);
-          overflow-y: auto;
+          margin: 0 auto;
           padding: clamp(14px, 4vw, 22px);
           border: 1px solid rgba(0, 243, 255, 0.3);
           border-radius: 22px;
@@ -263,8 +260,9 @@ export default function BanglaCalendarView({ onClose }) {
           .calendar-day-en { font-size: 0.46rem; }
         }
         @media (max-height: 500px) and (orientation: landscape) {
-          .calendar-modal-overlay { align-items: flex-start; }
-          .calendar-card { max-height: calc(100dvh - 24px); }
+          .calendar-card { padding: 12px; }
+          .calendar-header { margin-bottom: 8px; }
+          .calendar-day { aspect-ratio: auto; min-height: 28px; }
         }
         @media (prefers-reduced-motion: reduce) {
           .calendar-card { animation: none !important; }

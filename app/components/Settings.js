@@ -1,6 +1,9 @@
 "use client";
 
 import { useState } from "react";
+import { Capacitor } from "@capacitor/core";
+import { Directory, Filesystem } from "@capacitor/filesystem";
+import { Share } from "@capacitor/share";
 import { useAppContext } from "../AppContext";
 import {
   RMG_2023_GRADES,
@@ -63,22 +66,57 @@ function SettingsForm({ context }) {
     setFormData((prev) => ({ ...prev, [name]: value }));
   };
 
-  const handleExportBackup = () => {
+  const handleExportBackup = async () => {
     const payload = { app: "My Overtime", version: 2, exportedAt: new Date().toISOString(), settings, entries };
-    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement("a");
-    link.href = url;
+    const json = JSON.stringify(payload, null, 2);
     const today = new Date();
     const localDate = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`;
-    link.download = `my-overtime-backup-${localDate}.json`;
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
-    // Keep the object URL alive until the browser has started the download.
-    // Immediate revocation can cancel downloads in some mobile browsers/WebViews.
-    window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
-    try { localStorage.setItem("my_ot_last_backup_at", String(Date.now())); } catch {}
+    const fileName = `my-overtime-backup-${localDate}.json`;
+
+    try {
+      if (Capacitor.isNativePlatform()) {
+        // Android WebView does not consistently honor <a download> for Blob URLs.
+        // Save to app cache, then use the native share sheet so users can choose Files or Drive.
+        const { uri } = await Filesystem.writeFile({
+          path: fileName,
+          data: json,
+          directory: Directory.Cache,
+        });
+        await Share.share({
+          title: t("My Overtime ব্যাকআপ", "My Overtime Backup"),
+          text: t("এই JSON ফাইলটি Files বা Drive-এ সেভ করুন।", "Save this JSON file to Files or Drive."),
+          url: uri,
+          dialogTitle: t("ব্যাকআপ কোথায় সেভ করবেন", "Save backup with"),
+        });
+      } else {
+        const blob = new Blob([json], { type: "application/json;charset=utf-8" });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement("a");
+        link.href = url;
+        link.download = fileName;
+        link.style.display = "none";
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        // Delay revocation to let mobile browsers begin the download.
+        window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
+      }
+
+      try { localStorage.setItem("my_ot_last_backup_at", String(Date.now())); } catch {}
+      await showDialog({
+        title: t("ব্যাকআপ প্রস্তুত", "Backup ready"),
+        message: Capacitor.isNativePlatform()
+          ? t("শেয়ার মেনুতে Files বা Drive বেছে JSON ফাইলটি সেভ করুন।", "Choose Files or Drive in the share menu to save the JSON file.")
+          : t("JSON ব্যাকআপ ডাউনলোড শুরু হয়েছে। Downloads ফোল্ডারে দেখুন।", "JSON backup download started. Check your Downloads folder."),
+        type: "success",
+      });
+    } catch (error) {
+      await showDialog({
+        title: t("ব্যাকআপ সেভ হয়নি", "Backup not saved"),
+        message: `${t("আবার চেষ্টা করুন।", "Please try again.")}${error?.message ? ` (${error.message})` : ""}`,
+        type: "danger",
+      });
+    }
   };
 
   const handleImportBackup = async (event) => {
@@ -555,8 +593,8 @@ function SettingsForm({ context }) {
           </div>
           <p style={{ fontSize: "0.8rem", color: "#ccc", marginBottom: "12px", lineHeight: 1.6 }}>
             {t(
-              "কোনো সার্ভার, অ্যাকাউন্ট বা লগইন নেই। আপনার সব হিসাব শুধু এই ফোনেই সেভ থাকে। প্রয়োজনে JSON কপি ফোনের গ্যালারি/ফাইলে রেখে দিতে পারেন।",
-              "No server, account, or login. Every record stays strictly on your phone. Export a JSON copy anytime for safekeeping."
+              "কোনো সার্ভার, অ্যাকাউন্ট বা লগইন নেই। আপনার সব হিসাব শুধু এই ফোনেই সেভ থাকে। Backup চাপলে Android share menu বা browser download খুলবে; Files/Drive-এ নিজে সেভ করুন।",
+              "No server, account, or login. Records stay on this phone. Tap Backup, then save the JSON through Android sharing or your browser download."
             )}
           </p>
           <div style={{ display: "flex", gap: "10px", flexWrap: "wrap" }}>
@@ -586,10 +624,6 @@ function SettingsForm({ context }) {
           <div style={{ display: "flex", flexWrap: "wrap", gap: "8px" }}>
             <a href="https://myovertimebd.com/privacy-policy.html" target="_blank" rel="noopener noreferrer" style={{ color: "#7dd3fc", textDecoration: "none", padding: "5px 9px", borderRadius: "6px", border: "1px solid rgba(125,211,252,0.28)", background: "rgba(14,165,233,0.08)" }}>{t("প্রাইভেসি পলিসি", "Privacy Policy")}</a>
             <a href="https://myovertimebd.com/terms.html" target="_blank" rel="noopener noreferrer" style={{ color: "#d1d5db", textDecoration: "none", padding: "5px 9px", borderRadius: "6px", border: "1px solid rgba(255,255,255,0.16)", background: "rgba(255,255,255,0.04)" }}>{t("শর্তাবলি", "Terms")}</a>
-            <a href="https://myovertimebd.com/disclaimer.html" target="_blank" rel="noopener noreferrer" style={{ color: "#fde68a", textDecoration: "none", padding: "5px 9px", borderRadius: "6px", border: "1px solid rgba(253,230,138,0.28)", background: "rgba(245,158,11,0.08)" }}>{t("ডিসক্লেইমার", "Disclaimer")}</a>
-          </div>
-          <div style={{ color: "#888", fontSize: "0.68rem", marginTop: "8px" }}>
-            {t("সম্পূর্ণ অফলাইন ব্যক্তিগত টুল · কোনো সরকারি অ্যাপ নয়", "100% offline personal tracker · Not a government app")}
           </div>
         </div>
 

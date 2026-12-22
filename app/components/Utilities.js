@@ -256,15 +256,6 @@ export default function Utilities({ onBack }) {
         </div>
       </div>
 
-      {/* Play Store Non-Government & Draft Gazette Disclaimer */}
-      <div className="glass-card" style={{ padding: "12px 14px", marginTop: "14px", background: "rgba(255,213,0,0.05)", border: "1px solid rgba(255,213,0,0.22)", fontSize: "0.72rem", color: "#ccc", lineHeight: 1.55 }}>
-        <b style={{ color: "#ffd500" }}><i className="ri-information-line"></i> {t("জরুরি ডিসক্লেইমার:", "Important Disclaimer:")}</b>{" "}
-        {t(
-          "My Overtime BD কোনো সরকারি অ্যাপ নয় এবং কোনো সরকারি দপ্তরের প্রতিনিধিত্ব করে না। ২০২৬ সালের হিসাব ১২ ডিসেম্বর ২০২৬-এর খসড়া মজুরি গেজেটের তথ্যের ওপর ভিত্তি করে তৈরি ব্যক্তিগত সহায়ক টুল। চূড়ান্ত গেজেট ও ফ্যাক্টরির পে-স্লিপ যাচাই করুন।",
-          "My Overtime BD is NOT a government app and does not represent any government entity. 2026 figures are reference estimates based on the Dec 12, 2026 draft RMG gazette. Always verify against the final gazette and your factory pay slip."
-        )}
-      </div>
-
       <div style={{ marginTop: "20px", textAlign: "center" }}>
         <button className="btn-sm" onClick={onBack}>{t("হোমে ফিরে যান", "BACK TO HOME")}</button>
       </div>
