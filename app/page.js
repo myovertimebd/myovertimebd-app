@@ -63,8 +63,8 @@ export default function Home() {
               <i className="ri-home-5-line"></i>
               <span>Home</span>
             </button>
-            <button className={`nav-btn add-btn ${activeTab === "add" ? "active" : ""}`} onClick={() => setActiveTab("add")}>
-              <i className="ri-add-line"></i>
+            <button type="button" aria-label="নতুন এন্ট্রি যোগ করুন" title="নতুন এন্ট্রি" className={`nav-btn add-btn ${activeTab === "add" ? "active" : ""}`} onClick={() => setActiveTab("add")}>
+              <i className="ri-add-line" aria-hidden="true"></i>
             </button>
             <button className={`nav-btn ${activeTab === "history" ? "active" : ""}`} onClick={() => setActiveTab("history")}>
               <i className="ri-file-list-3-line"></i>

@@ -75,7 +75,9 @@ function SettingsForm({ context }) {
     document.body.appendChild(link);
     link.click();
     link.remove();
-    URL.revokeObjectURL(url);
+    // Keep the object URL alive until the browser has started the download.
+    // Immediate revocation can cancel downloads in some mobile browsers/WebViews.
+    window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
     try { localStorage.setItem("my_ot_last_backup_at", String(Date.now())); } catch {}
   };
 
@@ -182,6 +184,7 @@ function SettingsForm({ context }) {
               </div>
             </div>
             <select
+              aria-label={t("ভাষা নির্বাচন", "Choose language")}
               name="lang"
               value={formData.lang}
               onChange={handleChange}
@@ -221,7 +224,7 @@ function SettingsForm({ context }) {
 
         <div style={{ marginBottom: "15px" }}>
           <label>{t("বেতন কাঠামো", "Salary Structure")}</label>
-          <select name="salaryStructure" value={formData.salaryStructure} onChange={handleChange} style={{ width: "100%", padding: "10px", background: "#111", border: "1px solid #333", color: "#fff", borderRadius: "8px" }}>
+          <select aria-label={t("বেতন কাঠামো", "Salary Structure")} name="salaryStructure" value={formData.salaryStructure} onChange={handleChange} style={{ width: "100%", padding: "10px", background: "#111", border: "1px solid #333", color: "#fff", borderRadius: "8px" }}>
             <option value="rmg-2026">{t("RMG ২০২৬ খসড়া গেজেট (১২ ডিসেম্বর ২০২৬)", "RMG 2026 Draft Gazette (Dec 12, 2026)")}</option>
             <option value="gazette-2023">{t("Gazette 2023 (পুরাতন)", "Gazette 2023 (Legacy)")}</option>
           </select>
@@ -257,7 +260,7 @@ function SettingsForm({ context }) {
           {salaryChanged && (
             <div style={{ marginTop: "10px" }}>
               <label>{t("কোন মাস থেকে কার্যকর (ভবিষ্যৎ বা আগের মাসের অন্য রেকর্ড মুছবে না)", "Effective From Month (other months stay safe)")}</label>
-              <input type="month" name="effectiveFrom" value={formData.effectiveFrom} onChange={handleChange} style={{ width: "100%", padding: "10px", background: "#111", border: "1px solid #333", color: "#fff", borderRadius: "8px" }} />
+              <input aria-label={t("কার্যকর হওয়ার মাস", "Effective month")} type="month" name="effectiveFrom" value={formData.effectiveFrom} onChange={handleChange} style={{ width: "100%", padding: "10px", background: "#111", border: "1px solid #333", color: "#fff", borderRadius: "8px" }} />
             </div>
           )}
         </div>
@@ -265,11 +268,11 @@ function SettingsForm({ context }) {
         <div className="glass-card p-3" style={{ background: "rgba(30, 30, 30, 0.9)", border: "1px solid #444", padding: "15px", borderRadius: "10px", marginBottom: "18px" }}>
           <div className="form-group" style={{ marginBottom: "15px" }}>
             <label><i className="ri-money-dollar-circle-line"></i> {t("মোট গ্রস বেতন (৳)", "Total Gross Salary (৳)")}</label>
-            <input type="number" name="gross" value={formData.gross} onChange={handleChange} style={{ fontSize: "1.2rem", fontWeight: "bold", color: "#fff", width: "100%", padding: "10px", background: "#111", border: "1px solid #333", borderRadius: "8px" }} />
+            <input aria-label={t("মোট গ্রস বেতন টাকা", "Total gross salary in taka")} type="number" name="gross" value={formData.gross} onChange={handleChange} style={{ fontSize: "1.2rem", fontWeight: "bold", color: "#fff", width: "100%", padding: "10px", background: "#111", border: "1px solid #333", borderRadius: "8px" }} />
           </div>
           <div className="form-group" style={{ marginBottom: 0 }}>
             <label><i className="ri-hand-coin-line"></i> {t("হাজিরা বোনাস (৳ — ড্যাশবোর্ডে আলাদা করে দেখানো হবে)", "Attendance Bonus (৳ — labeled on Dashboard)")}</label>
-            <input type="number" name="bonus" value={formData.bonus} onChange={handleChange} style={{ padding: "10px", width: "100%", background: "#111", border: "1px solid #333", borderRadius: "8px", color: "#fff" }} />
+            <input aria-label={t("হাজিরা বোনাস টাকা", "Attendance bonus in taka")} type="number" name="bonus" value={formData.bonus} onChange={handleChange} style={{ padding: "10px", width: "100%", background: "#111", border: "1px solid #333", borderRadius: "8px", color: "#fff" }} />
           </div>
         </div>
 
@@ -321,11 +324,11 @@ function SettingsForm({ context }) {
             <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "8px" }}>
               <div>
                 <label style={{ fontSize: "0.72rem" }}>{t("২০২৩-এর বর্তমান গ্রস", "Previous 2023 Gross")}</label>
-                <input type="number" value={prev2023Gross} onChange={(e) => setPrev2023Gross(e.target.value)} style={{ padding: "8px", width: "100%", borderRadius: "6px" }} />
+                <input aria-label={t("২০২৩-এর বর্তমান গ্রস বেতন", "Previous 2023 gross salary")} type="number" value={prev2023Gross} onChange={(e) => setPrev2023Gross(e.target.value)} style={{ padding: "8px", width: "100%", borderRadius: "6px" }} />
               </div>
               <div>
                 <label style={{ fontSize: "0.72rem" }}>{t("নতুন গ্রেডের ফ্লোর", "2026 Grade Floor")}</label>
-                <select value={gradeFloorGross} onChange={(e) => setGradeFloorGross(Number(e.target.value))} style={{ padding: "8px", width: "100%", borderRadius: "6px", background: "#111", color: "#fff" }}>
+                <select aria-label={t("২০২৬ গ্রেডের ফ্লোর বেতন", "2026 grade floor salary")} value={gradeFloorGross} onChange={(e) => setGradeFloorGross(Number(e.target.value))} style={{ padding: "8px", width: "100%", borderRadius: "6px", background: "#111", color: "#fff" }}>
                   {RMG_2026_GRADES.filter((g) => !g.consolidated).map((g) => (
                     <option key={g.id} value={g.gross}>{g.label} (৳{g.gross.toLocaleString()})</option>
                   ))}
@@ -360,11 +363,11 @@ function SettingsForm({ context }) {
             <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "8px" }}>
               <div>
                 <label style={{ fontSize: "0.72rem" }}>{t("বার্ষিক হার (%)", "Annual Rate (%)")}</label>
-                <input type="number" step="0.5" value={incrementPct} onChange={(e) => setIncrementPct(e.target.value)} style={{ padding: "8px", width: "100%", borderRadius: "6px" }} />
+                <input aria-label={t("বার্ষিক ইনক্রিমেন্ট হার শতাংশ", "Annual increment percent")} type="number" step="0.5" value={incrementPct} onChange={(e) => setIncrementPct(e.target.value)} style={{ padding: "8px", width: "100%", borderRadius: "6px" }} />
               </div>
               <div>
                 <label style={{ fontSize: "0.72rem" }}>{t("কত বছর (১–৫)", "Years (1–5)")}</label>
-                <input type="number" min="1" max="5" value={incrementYears} onChange={(e) => setIncrementYears(e.target.value)} style={{ padding: "8px", width: "100%", borderRadius: "6px" }} />
+                <input aria-label={t("ইনক্রিমেন্টের বছর সংখ্যা", "Increment years")} type="number" min="1" max="5" value={incrementYears} onChange={(e) => setIncrementYears(e.target.value)} style={{ padding: "8px", width: "100%", borderRadius: "6px" }} />
               </div>
             </div>
             <div style={{ display: "grid", gap: "6px" }}>
@@ -399,22 +402,22 @@ function SettingsForm({ context }) {
         <div className="section-label" style={{ marginBottom: "10px", color: "var(--primary)", fontWeight: "bold" }}>{t("বিল রেট ও অটো সীমা", "Bill Rates & Auto Thresholds")}</div>
         <div className="form-row" style={{ display: "flex", gap: "10px", marginBottom: "14px" }}>
           <div className="form-group" style={{ flex: 1, marginBottom: 0 }}>
-            <label>Tiffin (৳)</label>
-            <input type="number" name="tiffinRate" value={formData.tiffinRate} onChange={handleChange} style={{ width: "100%", padding: "8px", background: "#111", border: "1px solid #333", color: "#fff", borderRadius: "5px" }} />
+            <label htmlFor="setting-tiffin-rate">Tiffin (৳)</label>
+            <input id="setting-tiffin-rate" aria-label={t("টিফিন বিলের হার টাকা", "Tiffin bill rate in taka")} type="number" name="tiffinRate" value={formData.tiffinRate} onChange={handleChange} style={{ width: "100%", padding: "8px", background: "#111", border: "1px solid #333", color: "#fff", borderRadius: "5px" }} />
           </div>
           <div className="form-group" style={{ flex: 1, marginBottom: 0 }}>
-            <label>Night (৳)</label>
-            <input type="number" name="nightRate" value={formData.nightRate} onChange={handleChange} style={{ width: "100%", padding: "8px", background: "#111", border: "1px solid #333", color: "#fff", borderRadius: "5px" }} />
+            <label htmlFor="setting-night-rate">Night (৳)</label>
+            <input id="setting-night-rate" aria-label={t("নাইট বিলের হার টাকা", "Night bill rate in taka")} type="number" name="nightRate" value={formData.nightRate} onChange={handleChange} style={{ width: "100%", padding: "8px", background: "#111", border: "1px solid #333", color: "#fff", borderRadius: "5px" }} />
           </div>
         </div>
         <div className="form-row" style={{ display: "flex", gap: "10px", marginBottom: "18px" }}>
           <div className="form-group" style={{ flex: 1, marginBottom: 0 }}>
             <label>{t("অটো টিফিন (ঘণ্টা)", "Auto Tiffin (hrs)")}</label>
-            <input type="number" step="0.5" name="tiffinMinHours" value={formData.tiffinMinHours} onChange={handleChange} style={{ width: "100%", padding: "8px", background: "#111", border: "1px solid #333", color: "#fff", borderRadius: "5px" }} />
+            <input aria-label={t("অটো টিফিনের ন্যূনতম ঘণ্টা", "Minimum hours for auto tiffin")} type="number" step="0.5" name="tiffinMinHours" value={formData.tiffinMinHours} onChange={handleChange} style={{ width: "100%", padding: "8px", background: "#111", border: "1px solid #333", color: "#fff", borderRadius: "5px" }} />
           </div>
           <div className="form-group" style={{ flex: 1, marginBottom: 0 }}>
             <label>{t("অটো নাইট (ঘণ্টা)", "Auto Night (hrs)")}</label>
-            <input type="number" step="0.5" name="nightMinHours" value={formData.nightMinHours} onChange={handleChange} style={{ width: "100%", padding: "8px", background: "#111", border: "1px solid #333", color: "#fff", borderRadius: "5px" }} />
+            <input aria-label={t("অটো নাইট বিলের ন্যূনতম ঘণ্টা", "Minimum hours for auto night bill")} type="number" step="0.5" name="nightMinHours" value={formData.nightMinHours} onChange={handleChange} style={{ width: "100%", padding: "8px", background: "#111", border: "1px solid #333", color: "#fff", borderRadius: "5px" }} />
           </div>
         </div>
 
@@ -422,26 +425,26 @@ function SettingsForm({ context }) {
         <div className="form-row" style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: "8px", marginBottom: "20px" }}>
           <div className="form-group" style={{ marginBottom: 0 }}>
             <label>{t("সেভিংস %", "Savings %")}</label>
-            <input type="number" name="savingsGoal" value={formData.savingsGoal} onChange={handleChange} style={{ width: "100%", padding: "8px", borderRadius: "5px" }} />
+            <input aria-label={t("সেভিংস লক্ষ্যমাত্রা শতাংশ", "Savings target percent")} type="number" name="savingsGoal" value={formData.savingsGoal} onChange={handleChange} style={{ width: "100%", padding: "8px", borderRadius: "5px" }} />
           </div>
           <div className="form-group" style={{ marginBottom: 0 }}>
             <label>{t("ছুটির গুণিতক", "Holiday ×")}</label>
-            <input type="number" step="0.1" name="holidayMultiplier" value={formData.holidayMultiplier} onChange={handleChange} style={{ width: "100%", padding: "8px", borderRadius: "5px" }} />
+            <input aria-label={t("ছুটির দিনের গুণিতক", "Holiday multiplier")} type="number" step="0.1" name="holidayMultiplier" value={formData.holidayMultiplier} onChange={handleChange} style={{ width: "100%", padding: "8px", borderRadius: "5px" }} />
           </div>
           <div className="form-group" style={{ marginBottom: 0 }}>
             <label>{t("বেতন দিবস", "Pay Day")}</label>
-            <input type="number" min="1" max="28" name="payDay" value={formData.payDay} onChange={handleChange} style={{ width: "100%", padding: "8px", borderRadius: "5px" }} />
+            <input aria-label={t("মাসের বেতন দিবস", "Pay day of month")} type="number" min="1" max="28" name="payDay" value={formData.payDay} onChange={handleChange} style={{ width: "100%", padding: "8px", borderRadius: "5px" }} />
           </div>
         </div>
 
         <div className="form-row" style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "8px", marginBottom: "18px" }}>
           <div className="form-group" style={{ marginBottom: 0 }}>
             <label>{t("মাসিক OT টার্গেট (ঘণ্টা)", "Monthly OT Target (hrs)")}</label>
-            <input type="number" min="0" step="1" name="monthlyTargetOt" value={formData.monthlyTargetOt} onChange={handleChange} placeholder="0 = Off" style={{ width: "100%", padding: "8px", borderRadius: "5px" }} />
+            <input aria-label={t("মাসিক OT লক্ষ্যমাত্রা ঘণ্টা", "Monthly OT target hours")} type="number" min="0" step="1" name="monthlyTargetOt" value={formData.monthlyTargetOt} onChange={handleChange} placeholder="0 = Off" style={{ width: "100%", padding: "8px", borderRadius: "5px" }} />
           </div>
           <div className="form-group" style={{ marginBottom: 0 }}>
             <label>{t("দৈনিক রিমাইন্ডার সময়", "Daily Reminder Time")}</label>
-            <input type="time" name="reminderTime" value={formData.reminderTime} onChange={handleChange} disabled={!formData.reminderEnabled} style={{ width: "100%", padding: "8px", borderRadius: "5px", opacity: formData.reminderEnabled ? 1 : 0.45 }} />
+            <input aria-label={t("দৈনিক রিমাইন্ডারের সময়", "Daily reminder time")} type="time" name="reminderTime" value={formData.reminderTime} onChange={handleChange} disabled={!formData.reminderEnabled} style={{ width: "100%", padding: "8px", borderRadius: "5px", opacity: formData.reminderEnabled ? 1 : 0.45 }} />
           </div>
         </div>
         <div className="glass-card" style={{ padding: "10px 12px", marginBottom: "20px", background: "rgba(255,255,255,0.03)", border: "1px solid rgba(255,255,255,0.1)", display: "flex", justifyContent: "space-between", alignItems: "center", gap: "10px" }}>
@@ -475,11 +478,11 @@ function SettingsForm({ context }) {
         <div className="section-label" style={{ marginBottom: "10px", color: "var(--primary)", fontWeight: "bold" }}>{t("প্রোফাইল তথ্য", "Profile Info")}</div>
         <div className="form-group" style={{ marginBottom: "15px" }}>
           <label>{t("আপনার নাম", "Your Name")}</label>
-          <input type="text" name="name" value={formData.name} onChange={handleChange} style={{ width: "100%", padding: "10px", borderRadius: "5px" }} />
+          <input aria-label={t("আপনার নাম", "Your name")} type="text" name="name" value={formData.name} onChange={handleChange} style={{ width: "100%", padding: "10px", borderRadius: "5px" }} />
         </div>
         <div className="form-group" style={{ marginBottom: "20px" }}>
           <label>{t("ফ্লোর / ইউনিট", "Floor / Unit")}</label>
-          <input type="text" name="floor" value={formData.floor} onChange={handleChange} style={{ width: "100%", padding: "10px", borderRadius: "5px" }} />
+          <input aria-label={t("ফ্লোর বা ইউনিট", "Floor or unit")} type="text" name="floor" value={formData.floor} onChange={handleChange} style={{ width: "100%", padding: "10px", borderRadius: "5px" }} />
         </div>
 
         {/* 4-Digit Offline App Lock PIN & Final Gazette Watch */}
@@ -490,6 +493,7 @@ function SettingsForm({ context }) {
           <div style={{ display: "flex", gap: "8px", alignItems: "center" }}>
             <input
               type="password"
+              aria-label={pinEnabled ? t("নতুন ৪-ডিজিট PIN", "New 4-digit PIN") : t("৪ সংখ্যার PIN দিন", "Set 4-digit PIN")}
               inputMode="numeric"
               maxLength={4}
               placeholder={pinEnabled ? t("নতুন ৪-ডিজিট PIN", "New 4-digit PIN") : t("৪ সংখ্যার PIN দিন", "Set 4-digit PIN")}

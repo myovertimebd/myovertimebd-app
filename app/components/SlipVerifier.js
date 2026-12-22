@@ -32,10 +32,11 @@ export default function SlipVerifier() {
         )}
       </div>
 
-      <label style={{ fontSize: "0.72rem", color: "#aaa" }}>
+      <label htmlFor="slip-actual-amount" style={{ fontSize: "0.72rem", color: "#aaa" }}>
         {t("ফ্যাক্টরির পে-স্লিপে যত টাকা দিয়েছে (৳)", "Amount shown on factory pay slip (৳)")}
       </label>
       <input
+        id="slip-actual-amount"
         type="number"
         min="0"
         placeholder={String(expected)}

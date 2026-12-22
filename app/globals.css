@@ -436,6 +436,14 @@ main {
     font-size: 1.2rem;
 }
 
+.checkbox-card input:focus-visible+label {
+    outline: 3px solid var(--primary);
+    outline-offset: 3px;
+    border-radius: 6px;
+}
+
+:focus-visible { outline: 3px solid var(--primary); outline-offset: 3px; }
+
 .checkbox-card input:checked+label {
     color: var(--secondary);
     text-shadow: 0 0 5px var(--secondary);
