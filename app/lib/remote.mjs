@@ -2,7 +2,7 @@
 // RULE: nothing from the user's records (name, salary, OT, entries, PIN) is ever sent.
 // The only values that leave the phone are: a random install id, the channel and the app version.
 
-export const APP_VERSION = "3.6.3";
+export const APP_VERSION = "3.6.4";
 export const REMOTE_API = "https://admin.myovertimebd.com/api/public";
 export const APK_DOWNLOAD_URL = "https://myovertimebd.com/downloads/myovertimebd.apk";
 
@@ -11,6 +11,8 @@ export const PING_DAY_KEY = "my_ot_ping_day";
 export const STATS_OFF_KEY = "my_ot_stats_off";
 export const SEEN_NOTICES_KEY = "my_ot_seen_notices";
 export const UPDATE_SNOOZE_KEY = "my_ot_update_snooze";
+export const TICKER_KEY = "my_ot_ticker";
+export const TICKER_EVENT = "my_ot_ticker_changed";
 
 const VERSION_RE = /^(\d+)\.(\d+)\.(\d+)/;
 
@@ -43,6 +45,16 @@ export function pickNotice(config, lang, seenIds = []) {
   const wanted = lang === "en" ? "en" : "bn";
   const notice = fresh.find((n) => n.locale === wanted) || fresh[0];
   return { id: String(notice.id), title: notice.title.slice(0, 160), body: notice.body.slice(0, 1500) };
+}
+
+// The owner's settings for the home-screen running line, or null when none is published.
+// Plain text only: angle brackets are dropped and the length is capped.
+export function pickTicker(config) {
+  const ticker = config && config.ticker;
+  if (!ticker || typeof ticker !== "object" || typeof ticker.text !== "string") return null;
+  const text = ticker.text.replace(/[<>]/g, "").replace(/\s+/g, " ").trim().slice(0, 160);
+  if (!text) return null;
+  return { text, pay: ticker.pay !== false, holiday: ticker.holiday !== false };
 }
 
 // Local calendar day, used so the check-in is sent at most once per day.

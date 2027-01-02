@@ -74,15 +74,15 @@ const HOLIDAYS_2027 = {
 
 export const HOLIDAY_LABELS_BN = {
   "Shaheed Day": "শহীদ দিবস ও আন্তর্জাতিক মাতৃভাষা দিবস",
-  "Shab-e-Barat": "শব-ই-বরাত",
+  "Shab-e-Barat": "পবিত্র শবে বরাত",
   "Jumatul Bida": "জুমাতুল বিদা",
-  "Shab-e-Qadr": "শব-ই-কদর",
+  "Shab-e-Qadr": "পবিত্র শবে কদর",
   "Eid-ul-Fitr": "পবিত্র ঈদুল ফিতর",
   "Independence Day": "স্বাধীনতা দিবস",
   "Pohela Boishakh": "পহেলা বৈশাখ",
   "May Day": "মে দিবস",
   "Eid-ul-Azha": "পবিত্র ঈদুল আজহা",
-  "Eid-ul-Azha / Buddha Purnima": "ঈদুল আজহা ও বুদ্ধ পূর্ণিমা",
+  "Eid-ul-Azha / Buddha Purnima": "বুদ্ধ পূর্ণিমা ও ঈদুল আজহার ছুটি",
   "Buddha Purnima": "বুদ্ধ পূর্ণিমা",
   "Ashura": "পবিত্র আশুরা",
   "July Mass Uprising Day": "জুলাই গণঅভ্যুত্থান দিবস",
@@ -104,48 +104,61 @@ export const holidaysForYear = (year) =>
 export const getHoliday = (date) =>
   holidaysForYear(date.getFullYear())[`${date.getMonth()}-${date.getDate()}`] || null;
 
+// The festival day itself inside a multi-day public holiday (0-indexed month).
+// Countdowns point at this day, not at the first day of the holiday block.
+const HOLIDAY_MAIN_DAYS = {
+  2026: { "Eid-ul-Fitr": "2-21", "Eid-ul-Azha": "4-28" },
+  2027: { "Eid-ul-Fitr": "2-10", "Eid-ul-Azha": "4-17" },
+};
+
+// Dates that follow the moon: the gazette date can move by a day.
+const LUNAR_HOLIDAYS = new Set([
+  "Shab-e-Barat", "Jumatul Bida", "Shab-e-Qadr", "Eid-ul-Fitr", "Eid-ul-Azha",
+  "Eid-ul-Azha / Buddha Purnima", "Buddha Purnima", "Ashura", "Eid-e-Miladunnabi",
+]);
+
 // Single-source upcoming holiday list across current & next year.
+// One item per holiday. `date` is the festival day while it is still ahead (phase "upcoming");
+// on the remaining days of a multi-day holiday it is today or the next such day (phase "after").
 export function getUpcomingHolidays(inputDate = new Date(), limit = 4) {
   const todayMidnight = new Date(inputDate.getFullYear(), inputDate.getMonth(), inputDate.getDate());
   const list = [];
 
   for (const year of [todayMidnight.getFullYear(), todayMidnight.getFullYear() + 1]) {
-    const map = holidaysForYear(year);
-    for (const [key, engName] of Object.entries(map)) {
+    const groups = new Map();
+    for (const [key, engName] of Object.entries(holidaysForYear(year))) {
       const [m, d] = key.split("-").map(Number);
-      const hDate = new Date(year, m, d);
-      if (hDate >= todayMidnight) {
-        const diff = Math.round((hDate - todayMidnight) / 86400000);
-        list.push({
-          key: `${year}-${key}`,
-          engName,
-          bnName: holidayLabelBn(engName),
-          date: hDate,
-          year,
-          dateStr: hDate.toLocaleDateString("en-US", { month: "short", day: "numeric" }),
-          diff,
-        });
-      }
+      if (!groups.has(engName)) groups.set(engName, []);
+      groups.get(engName).push({ key, date: new Date(year, m, d) });
+    }
+    for (const [engName, days] of groups) {
+      days.sort((a, b) => a.date - b.date);
+      const last = days[days.length - 1];
+      if (last.date < todayMidnight) continue;
+      const mainKey = HOLIDAY_MAIN_DAYS[year] && HOLIDAY_MAIN_DAYS[year][engName];
+      const main = days.find((x) => x.key === mainKey) || days[0];
+      const upcoming = main.date >= todayMidnight;
+      const shown = upcoming ? main : days.find((x) => x.date >= todayMidnight);
+      list.push({
+        key: `${year}-${shown.key}`,
+        engName,
+        bnName: holidayLabelBn(engName),
+        date: shown.date,
+        year,
+        dateStr: shown.date.toLocaleDateString("en-US", { month: "short", day: "numeric" }),
+        diff: Math.round((shown.date - todayMidnight) / 86400000),
+        phase: upcoming ? "upcoming" : "after",
+        lunar: LUNAR_HOLIDAYS.has(engName),
+      });
     }
   }
 
   list.sort((a, b) => a.date - b.date);
-
-  const seen = new Set();
-  const unique = [];
-  for (const item of list) {
-    if (!seen.has(`${item.year}-${item.engName}`)) {
-      seen.add(`${item.year}-${item.engName}`);
-      unique.push(item);
-      if (unique.length >= limit) break;
-    }
-  }
-  return unique;
+  return list.slice(0, limit);
 }
 
 export function getNextHoliday(inputDate = new Date()) {
-  const items = getUpcomingHolidays(inputDate, 1);
-  return items[0] || { engName: "Victory Day", bnName: "বিজয় দিবস", diff: 0, year: inputDate.getFullYear() };
+  return getUpcomingHolidays(inputDate, 1)[0] || null;
 }
 
 export function getPaydayCountdown(inputDate = new Date(), payDay = 7) {
@@ -155,6 +168,54 @@ export function getPaydayCountdown(inputDate = new Date(), payDay = 7) {
   if (today.getDate() > safeDay) salaryDate.setMonth(salaryDate.getMonth() + 1);
   return Math.max(0, Math.round((salaryDate - today) / 86400000));
 }
+
+// ---- Home-screen running line (ticker) ----
+export const TICKER_DEFAULT_TAIL = {
+  bn: "আজকের কাজ সেভ করতে ভুলবেন না!",
+  en: "Don't forget to log today's work!",
+};
+export const TICKER_MAX_TEXT = 160;
+const TICKER_MONTHS_BN = ["জানুয়ারি", "ফেব্রুয়ারি", "মার্চ", "এপ্রিল", "মে", "জুন", "জুলাই", "আগস্ট", "সেপ্টেম্বর", "অক্টোবর", "নভেম্বর", "ডিসেম্বর"];
+
+// Owner text from the admin panel is shown as plain text only.
+export const cleanTickerText = (value) =>
+  String(value ?? "").replace(/[<>]/g, "").replace(/\s+/g, " ").trim().slice(0, TICKER_MAX_TEXT);
+
+// The pieces of the running line. Only <b> markers are used for emphasis.
+// `remote` (optional, set in the admin panel): { text, pay, holiday }.
+// `bnDigits` follows the user's "Bengali digits" setting, like every other number on the screen.
+export function tickerParts({ today = new Date(), payDay = 7, lang = "bn", bnDigits = false, remote = null } = {}) {
+  const en = lang === "en";
+  const n = (value) => (!en && bnDigits ? toBnDigits(value) : String(value));
+  const parts = [];
+
+  if (!remote || remote.pay !== false) {
+    const days = getPaydayCountdown(today, payDay);
+    if (days === 0) parts.push(en ? "<b>Payday is today</b>!" : "আজ <b>বেতনের দিন</b>!");
+    else if (days === 1) parts.push(en ? "Payday is <b>tomorrow</b>" : "<b>আগামীকাল</b> বেতনের দিন");
+    else parts.push(en ? `Payday in <b>${days} days</b>` : `বেতনের আর <b>${n(days)} দিন</b> বাকি`);
+  }
+
+  if (!remote || remote.holiday !== false) {
+    const h = getNextHoliday(today);
+    if (h) {
+      const name = en ? h.engName : h.bnName;
+      const moon = h.lunar ? (en ? "subject to moon sighting" : "চাঁদ দেখা সাপেক্ষে") : "";
+      const dateLabel = en ? h.dateStr : `${n(h.date.getDate())} ${TICKER_MONTHS_BN[h.date.getMonth()]}`;
+      if (h.phase === "after") parts.push(en ? `<b>${name}</b> holiday continues` : `<b>${name}</b>-এর ছুটি চলছে`);
+      else if (h.diff === 0) parts.push(en ? `Today is <b>${name}</b>!` : `আজ <b>${name}</b>!`);
+      else if (h.diff === 1) parts.push((en ? `<b>${name}</b> is tomorrow` : `আগামীকাল <b>${name}</b>`) + (moon ? ` (${moon})` : ""));
+      else parts.push(en
+        ? `${name} in <b>${h.diff} days</b> (${dateLabel}${moon ? `, ${moon}` : ""})`
+        : `${name} আর <b>${n(h.diff)} দিন</b> পরে (${dateLabel}${moon ? `, ${moon}` : ""})`);
+    }
+  }
+
+  parts.push(cleanTickerText(remote && remote.text) || (en ? TICKER_DEFAULT_TAIL.en : TICKER_DEFAULT_TAIL.bn));
+  return parts;
+}
+
+export const buildTickerText = (options) => tickerParts(options).join(" • ");
 
 // Dynamic Eid-ul-Azha greeting window covering both 2026 & 2027.
 export function isEidAzhaSeason(inputDate = new Date()) {
