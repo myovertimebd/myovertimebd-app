@@ -1,4 +1,4 @@
-const CACHE_NAME = "my-overtime-v3.6.0";
+const CACHE_NAME = "my-overtime-v3.6.3";
 const NEW_HOME = new URL("/", self.location.origin).href;
 const PRECACHE_ASSETS = [
   "/",
@@ -46,6 +46,8 @@ self.addEventListener("fetch", (event) => {
 
   const url = new URL(event.request.url);
   if (url.pathname.includes("sw.js")) return;
+  // Update/notice checks must always hit the network and must never be cached.
+  if (url.hostname === "admin.myovertimebd.com") return;
 
   const isCDN =
     url.hostname === "cdn.jsdelivr.net" ||
