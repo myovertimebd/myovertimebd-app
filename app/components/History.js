@@ -221,7 +221,6 @@ export default function History({ initialMonth, setActiveTab }) {
                 <div style={{ flex: 1, display: "flex", flexDirection: "column", gap: "5px" }}>
                   <div style={{ display: "flex", alignItems: "center", gap: "6px", flexWrap: "wrap" }}>
                     <span style={{ fontSize: "0.75rem", color: "#888", textTransform: "uppercase" }}>{dayName}</span>
-                    {isWork && calc.holiday && <span className="badge" style={{ background: "rgba(255,60,60,0.18)", color: "#ff6b6b", padding: "2px 7px", borderRadius: "10px", fontSize: "0.62rem" }}>{calc.multiplier}x</span>}
                     {isWork && e.tiffin && <span className="badge" style={{ background: "rgba(0,243,255,0.15)", color: "var(--secondary)", padding: "2px 7px", borderRadius: "10px", fontSize: "0.65rem" }}>Tiffin</span>}
                     {isWork && e.night && <span className="badge" style={{ background: "rgba(189,0,255,0.15)", color: "#bd00ff", padding: "2px 7px", borderRadius: "10px", fontSize: "0.65rem" }}>Night</span>}
                     {isWork && parseFloat(e.friday) > 0 && <span className="badge" style={{ background: "rgba(255,56,133,0.15)", color: "#ff3885", padding: "2px 7px", borderRadius: "10px", fontSize: "0.65rem" }}>Fri</span>}

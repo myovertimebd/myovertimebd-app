@@ -126,8 +126,8 @@ export default function AppLockScreen({ onUnlock }) {
           </div>
           <p style={{ fontSize: "0.76rem", color: "#ddd", lineHeight: 1.55, marginBottom: "12px" }}>
             {t(
-              "কোনো সার্ভার নেই বলে অন্য কেউ আপনার বেতন যেন না দেখে, তাই PIN বাইপাস করা যায় না। রিসেট করলে এই ফোনের সব সংরক্ষিত এন্ট্রি ও PIN মুছে যাবে। পরে JSON ব্যাকআপ থেকে ফিরিয়ে আনতে পারবেন।",
-              "Because there is no server, resetting removes all saved entries and the PIN so no one else can peek at your salary. You can restore from a JSON backup afterward."
+              "আপনার হিসাব কোনো সার্ভারে রাখা হয় না, আর অন্য কেউ আপনার বেতন যেন না দেখে, তাই PIN বাইপাস করা যায় না। রিসেট করলে এই ফোনের সব সংরক্ষিত এন্ট্রি ও PIN মুছে যাবে। পরে JSON ব্যাকআপ থেকে ফিরিয়ে আনতে পারবেন।",
+              "Because your records are not kept on any server, resetting removes all saved entries and the PIN so no one else can peek at your salary. You can restore from a JSON backup afterward."
             )}
           </p>
           <input

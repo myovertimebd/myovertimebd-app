@@ -41,7 +41,6 @@ export function generatePaySlipHTML(group, entries, settings) {
     const dayStr = d.toLocaleDateString("en-US", { weekday: "short" });
     const calc = calculateEntry(e, settings);
     const isHoliday = !!calc.holiday;
-    const holidayMultiplier = calc.multiplier;
 
     if (e.type === "work" || !e.type) {
       const ot = calc.ot, earn = calc.otPay, tiff = calc.tiffin, ngt = calc.night, fri = calc.friday;
@@ -58,7 +57,7 @@ export function generatePaySlipHTML(group, entries, settings) {
             ${dateStr} <span class="day-badge">${dayStr}</span>
             ${isHoliday ? `<span class="holiday-pill">${escapeHtml(calc.holiday)}</span>` : ""}
           </td>
-          <td class="center">${ot.toFixed(1)}${isHoliday ? ` <span class="mult">(${holidayMultiplier.toFixed(1)}x)</span>` : ""}</td>
+          <td class="center">${ot.toFixed(1)}${isHoliday ? ` <span class="mult">সমান হার</span>` : ""}</td>
           <td class="center">${tiff ? "✔" : ""}</td>
           <td class="center">${ngt ? "✔" : ""}</td>
           <td class="center">${fri ? "৳" + fri : ""}</td>
@@ -99,7 +98,7 @@ export function generatePaySlipHTML(group, entries, settings) {
   const safeSummaryText = [
     `My Overtime Pay Slip - ${nameRaw}`,
     `Month: ${monthName} ${year}`,
-    `Structure: ${isNew ? "RMG 2026 Draft Gazette" : "Gazette 2023"}`,
+    `Structure: ${isNew ? "RMG 2026 Gazette" : "Gazette 2023"}`,
     `Gross Salary: ৳${gross.toLocaleString()}`,
     `Basic Salary: ৳${basic.toLocaleString()}`,
     `Attendance Bonus: ৳${bonus.toLocaleString()}`,
@@ -209,7 +208,7 @@ export function generatePaySlipHTML(group, entries, settings) {
         <div class="brand-icon">⚡</div>
         <div class="brand-text">
           <h1>MY OVERTIME</h1>
-          <p>${isNew ? "RMG 2026 Draft Gazette" : "RMG 2023 Gazette"} · Pay Slip</p>
+          <p>${isNew ? "RMG 2026 Gazette" : "RMG 2023 Gazette"} · Pay Slip</p>
         </div>
       </div>
       <div class="slip-title">

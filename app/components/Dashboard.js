@@ -376,7 +376,7 @@ export default function Dashboard({ setActiveTab, setShareModal, isLocked = fals
             {t("পবিত্র ঈদ-উল-আযহা আপনার জীবনে বয়ে আনুক আনন্দ ও সমৃদ্ধি।", "May Eid-ul-Azha bring joy and prosperity to you and your family.")}
           </p>
           <div style={{ fontSize: "0.75rem", color: "#ccc", marginTop: "8px" }}>
-            {t("ঈদ ছুটির দিনের ওভারটাইম ", "Eid holiday overtime uses ")}<b>{parseFloat(settings.holidayMultiplier || 2.0).toFixed(1)}x</b>{t(" রেটে হিসাব হবে।", " multiplier.")}
+            {t("সব দিনের ওভারটাইম একই OT হারে হিসাব হয় — ছুটির দিনেও আলাদা গুণিতক নেই।", "Overtime is paid at the same OT rate every day — no extra holiday multiplier.")}
           </div>
         </div>
       )}

@@ -8,6 +8,7 @@ const BackupExport = registerPlugin("BackupExport");
 import {
   RMG_2023_GRADES,
   RMG_2026_GRADES,
+  RMG_2026_STAFF_GRADES,
   calculateAnnualIncrement,
   calculateGazette2023,
   calculateRmg2026,
@@ -15,6 +16,7 @@ import {
 } from "../lib/salary-calculator.mjs";
 import { hashPin, num, pickPay, withNewSalary } from "../lib/pay.mjs";
 import { PIN_STORAGE_KEY } from "./AppLockScreen";
+import { APP_VERSION, STATS_OFF_KEY } from "../lib/remote.mjs";
 
 export default function Settings() {
   const context = useAppContext();
@@ -43,7 +45,7 @@ function SettingsForm({ context }) {
     nightMinHours: settings.nightMinHours ?? 7,
     payDay: settings.payDay ?? 7,
     savingsGoal: settings.savingsGoal || 10,
-    holidayMultiplier: settings.holidayMultiplier || 2.0,
+    holidayMultiplier: 1,
     monthlyTargetOt: settings.monthlyTargetOt ?? 0,
     bnDigits: Boolean(settings.bnDigits),
     reminderEnabled: Boolean(settings.reminderEnabled),
@@ -57,6 +59,7 @@ function SettingsForm({ context }) {
   const [incrementPct, setIncrementPct] = useState(5);
   const [incrementYears, setIncrementYears] = useState(3);
   const [newPin, setNewPin] = useState("");
+  const [statsOff, setStatsOff] = useState(() => typeof window !== "undefined" && localStorage.getItem(STATS_OFF_KEY) === "1");
   const [pinEnabled, setPinEnabled] = useState(() =>
     typeof window !== "undefined" ? Boolean(localStorage.getItem(PIN_STORAGE_KEY)) : false
   );
@@ -167,7 +170,7 @@ function SettingsForm({ context }) {
         nightMinHours: Math.max(0, num(formData.nightMinHours, 7)),
         payDay: Math.max(1, Math.min(28, Math.floor(num(formData.payDay, 7)) || 7)),
         savingsGoal: num(formData.savingsGoal, 10),
-        holidayMultiplier: num(formData.holidayMultiplier, 2) || 2,
+        holidayMultiplier: 1,
         monthlyTargetOt: Math.max(0, num(formData.monthlyTargetOt, 0)),
         bnDigits: Boolean(formData.bnDigits),
         reminderEnabled: Boolean(formData.reminderEnabled),
@@ -253,7 +256,7 @@ function SettingsForm({ context }) {
         <div style={{ marginBottom: "15px" }}>
           <label>{t("বেতন কাঠামো", "Salary Structure")}</label>
           <select aria-label={t("বেতন কাঠামো", "Salary Structure")} name="salaryStructure" value={formData.salaryStructure} onChange={handleChange} style={{ width: "100%", padding: "10px", background: "#111", border: "1px solid #333", color: "#fff", borderRadius: "8px" }}>
-            <option value="rmg-2026">{t("RMG ২০২৬ খসড়া গেজেট (১২ ডিসেম্বর ২০২৬)", "RMG 2026 Draft Gazette (Dec 12, 2026)")}</option>
+            <option value="rmg-2026">{t("RMG ২০২৬ গেজেট (চূড়ান্ত · ১ ডিসেম্বর ২০২৬ থেকে কার্যকর)", "RMG 2026 Gazette (Final · effective Dec 1, 2026)")}</option>
             <option value="gazette-2023">{t("Gazette 2023 (পুরাতন)", "Gazette 2023 (Legacy)")}</option>
           </select>
 
@@ -272,16 +275,42 @@ function SettingsForm({ context }) {
                   fontWeight: 700,
                   fontSize: "0.8rem",
                   cursor: "pointer",
-                  gridColumn: g.consolidated ? "span 2" : "auto",
+                  gridColumn: g.consolidated || g.apprentice ? "span 2" : "auto",
                 }}
               >
                 {g.label}: ৳{g.gross.toLocaleString()}
               </button>
             ))}
           </div>
+          {isNew && (
+            <details style={{ marginTop: "8px" }}>
+              <summary style={{ cursor: "pointer", color: "#9eeeff", fontSize: "0.78rem", fontWeight: 700 }}>{t("কর্মচারী (স্টাফ) গ্রেড", "Staff (employee) grades")}</summary>
+              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "8px", marginTop: "8px" }}>
+                {RMG_2026_STAFF_GRADES.map((g) => (
+                  <button
+                    type="button"
+                    key={g.id}
+                    onClick={() => setFormData((p) => ({ ...p, gross: g.gross }))}
+                    style={{
+                      padding: "10px 8px",
+                      borderRadius: "8px",
+                      border: `1px solid ${num(formData.gross) === g.gross ? "var(--primary)" : "#444"}`,
+                      background: num(formData.gross) === g.gross ? "rgba(0,243,255,0.16)" : "#111",
+                      color: "#fff",
+                      fontWeight: 700,
+                      fontSize: "0.78rem",
+                      cursor: "pointer",
+                    }}
+                  >
+                    {t(g.label, g.labelEn)}: ৳{g.gross.toLocaleString()}
+                  </button>
+                ))}
+              </div>
+            </details>
+          )}
           <p style={{ fontSize: "0.73rem", color: "#ffcc80", marginTop: "8px", lineHeight: 1.55 }}>
             {isNew
-              ? t("১২ ডিসেম্বর ২০২৬ খসড়া গেজেট অনুযায়ী: মেডিকেল ৳১,০০০ + যাতায়াত ৳৭৩০ + খাদ্য ৳১,৫০০ = ৳৩,২৩০। পে-স্লিপের সাথে মিলিয়ে নিন।", "Dec 12, 2026 Draft Gazette: Medical ৳1,000 + Transport ৳730 + Food ৳1,500 = ৳3,230. Cross-check with your payslip.")
+              ? t("চূড়ান্ত গেজেট (২৯ ডিসেম্বর ২০২৬) অনুযায়ী: মেডিকেল ৳১,০০০ + যাতায়াত ৳৭৩০ + খাদ্য ৳১,৫০০ = ৳৩,২৩০। পে-স্লিপের সাথে মিলিয়ে নিন।", "Final Gazette (Dec 29, 2026): Medical ৳1,000 + Transport ৳730 + Food ৳1,500 = ৳3,230. Cross-check with your payslip.")
               : t("২০২৩ গেজেট: মেডিকেল ৳৭৫০ + যাতায়াত ৳৪৫০ + খাদ্য ৳১,২৫০ = ৳২,৪৫০।", "2023 Gazette: Medical ৳750 + Transport ৳450 + Food ৳1,250 = ৳2,450.")}
           </p>
 
@@ -346,18 +375,18 @@ function SettingsForm({ context }) {
         {/* Condition #4 (+৳2,000) Checker */}
         <details className="glass-card" style={{ padding: "14px", marginBottom: "16px", background: "rgba(189,0,255,0.06)", border: "1px solid rgba(189,0,255,0.28)" }}>
           <summary style={{ cursor: "pointer", color: "#e879f9", fontWeight: 700, fontSize: "0.88rem" }}>
-            <i className="ri-shield-star-line"></i> {t("শর্ত নং ৪ চেকার (+৳২,০০০ ন্যূনতম বৃদ্ধি)", "Condition #4 Checker (+৳2,000 Minimum Raise)")}
+            <i className="ri-shield-star-line"></i> {t("+৳২,০০০ ন্যূনতম বৃদ্ধি চেকার", "+৳2,000 Minimum Raise Checker")}
           </summary>
           <div style={{ marginTop: "12px", display: "grid", gap: "10px" }}>
             <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "8px" }}>
               <div>
-                <label style={{ fontSize: "0.72rem" }}>{t("২০২৩-এর বর্তমান গ্রস", "Previous 2023 Gross")}</label>
-                <input aria-label={t("২০২৩-এর বর্তমান গ্রস বেতন", "Previous 2023 gross salary")} type="number" value={prev2023Gross} onChange={(e) => setPrev2023Gross(e.target.value)} style={{ padding: "8px", width: "100%", borderRadius: "6px" }} />
+                <label style={{ fontSize: "0.72rem" }}>{t("বর্তমান মোট মজুরি", "Current Total Wage")}</label>
+                <input aria-label={t("সমন্বয়ের আগের বর্তমান মোট মজুরি", "Current total wage before the adjustment")} type="number" value={prev2023Gross} onChange={(e) => setPrev2023Gross(e.target.value)} style={{ padding: "8px", width: "100%", borderRadius: "6px" }} />
               </div>
               <div>
-                <label style={{ fontSize: "0.72rem" }}>{t("নতুন গ্রেডের ফ্লোর", "2026 Grade Floor")}</label>
+                <label style={{ fontSize: "0.72rem" }}>{t("নতুন গ্রেডের নিম্নতম", "2026 Grade Minimum")}</label>
                 <select aria-label={t("২০২৬ গ্রেডের ফ্লোর বেতন", "2026 grade floor salary")} value={gradeFloorGross} onChange={(e) => setGradeFloorGross(Number(e.target.value))} style={{ padding: "8px", width: "100%", borderRadius: "6px", background: "#111", color: "#fff" }}>
-                  {RMG_2026_GRADES.filter((g) => !g.consolidated).map((g) => (
+                  {[...RMG_2026_GRADES, ...RMG_2026_STAFF_GRADES].filter((g) => !g.consolidated && !g.apprentice).map((g) => (
                     <option key={g.id} value={g.gross}>{g.label} (৳{g.gross.toLocaleString()})</option>
                   ))}
                 </select>
@@ -365,11 +394,11 @@ function SettingsForm({ context }) {
             </div>
             <div style={{ padding: "10px", borderRadius: "8px", background: "rgba(0,0,0,0.35)", fontSize: "0.82rem", lineHeight: 1.6 }}>
               <div>{t("নিশ্চিত নতুন গ্রস:", "Guaranteed Gross:")} <b style={{ color: "var(--primary)", fontSize: "1rem" }}>৳{cond4.guaranteedGross.toLocaleString()}</b></div>
-              <div>{t("২০২৩ থেকে বৃদ্ধি:", "Increase vs 2023:")} <b style={{ color: "#4ade80" }}>+৳{cond4.raiseFrom2023.toLocaleString()}</b></div>
+              <div>{t("বর্তমান থেকে বৃদ্ধি:", "Increase over current:")} <b style={{ color: "#4ade80" }}>+৳{cond4.raiseFrom2023.toLocaleString()}</b></div>
               <div style={{ fontSize: "0.74rem", color: "#ccc" }}>
                 {cond4.triggeredByCondition4
-                  ? t("শর্ত নং ৪ প্রযোজ্য: পুরোনো বেতন + ৳২,০০০ গ্রেড ফ্লোরের চেয়ে বেশি।", "Condition #4 applied: 2023 gross + ৳2,000 exceeds grade floor.")
-                  : t("গ্রেড ফ্লোরই বেশি — তাই নতুন গ্রেড ফ্লোর পাবেন।", "Grade floor is higher than 2023 gross + ৳2,000.")}
+                  ? t("বর্তমান মজুরি + ৳২,০০০ গ্রেডের নিম্নতমের চেয়ে বেশি — তাই এটিই প্রাপ্য।", "Current wage + ৳2,000 is above the grade minimum, so that amount applies.")
+                  : t("গ্রেডের নিম্নতমই বেশি — তাই নতুন গ্রেডের নিম্নতম পাবেন।", "The grade minimum is higher than current wage + ৳2,000.")}
               </div>
               <button
                 type="button"
@@ -449,20 +478,19 @@ function SettingsForm({ context }) {
           </div>
         </div>
 
-        <div className="section-label" style={{ marginBottom: "10px", color: "var(--primary)", fontWeight: "bold" }}>{t("সেভিংস, বেতন দিবস ও ছুটির রেট", "Savings, Pay Day & Holidays")}</div>
-        <div className="form-row" style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: "8px", marginBottom: "20px" }}>
+        <div className="section-label" style={{ marginBottom: "10px", color: "var(--primary)", fontWeight: "bold" }}>{t("সেভিংস ও বেতন দিবস", "Savings & Pay Day")}</div>
+        <div className="form-row" style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "8px", marginBottom: "10px" }}>
           <div className="form-group" style={{ marginBottom: 0 }}>
             <label>{t("সেভিংস %", "Savings %")}</label>
             <input aria-label={t("সেভিংস লক্ষ্যমাত্রা শতাংশ", "Savings target percent")} type="number" name="savingsGoal" value={formData.savingsGoal} onChange={handleChange} style={{ width: "100%", padding: "8px", borderRadius: "5px" }} />
           </div>
           <div className="form-group" style={{ marginBottom: 0 }}>
-            <label>{t("ছুটির গুণিতক", "Holiday ×")}</label>
-            <input aria-label={t("ছুটির দিনের গুণিতক", "Holiday multiplier")} type="number" step="0.1" name="holidayMultiplier" value={formData.holidayMultiplier} onChange={handleChange} style={{ width: "100%", padding: "8px", borderRadius: "5px" }} />
-          </div>
-          <div className="form-group" style={{ marginBottom: 0 }}>
             <label>{t("বেতন দিবস", "Pay Day")}</label>
             <input aria-label={t("মাসের বেতন দিবস", "Pay day of month")} type="number" min="1" max="28" name="payDay" value={formData.payDay} onChange={handleChange} style={{ width: "100%", padding: "8px", borderRadius: "5px" }} />
           </div>
+        </div>
+        <div style={{ marginBottom: "20px", padding: "8px 10px", borderRadius: "5px", background: "rgba(255,255,255,0.04)", border: "1px solid rgba(255,255,255,0.1)", fontSize: "0.78rem", color: "#9eeeff", lineHeight: 1.5 }}>
+          {t("সব দিন একই OT হার — স্বয়ংক্রিয় দ্বিগুণ হিসাব বন্ধ। কারখানা বাড়তি দিলে আলাদা বিল হিসেবে যোগ করুন।", "Same OT rate every day — auto-doubling is off. If your factory pays extra, add it as a separate bill.")}
         </div>
 
         <div className="form-row" style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "8px", marginBottom: "18px" }}>
@@ -569,22 +597,22 @@ function SettingsForm({ context }) {
 
         <div className="glass-card" style={{ padding: "12px 14px", marginBottom: "18px", background: "rgba(255,213,0,0.06)", border: "1px solid rgba(255,213,0,0.28)", fontSize: "0.76rem" }}>
           <div style={{ color: "#ffd500", fontWeight: 700, marginBottom: "4px" }}>
-            <i className="ri-government-line"></i> {t("RMG ২০২৬ গেজেট আপডেট স্ট্যাটাস", "RMG 2026 Gazette Update Status")}
+            <i className="ri-government-line"></i> {t("RMG ২০২৬ গেজেট: চূড়ান্ত", "RMG 2026 Gazette: Final")}
           </div>
           <div style={{ color: "#ddd", lineHeight: 1.5 }}>
-            {t("বর্তমান ডেটা: ১২ ডিসেম্বর ২০২৬ খসড়া গেজেট। ২৬ ডিসেম্বর ২০২৬ আপত্তি শেষ হওয়ার পর চূড়ান্ত গেজেট এলে উপরে 'RMG 2026' বা Custom গ্রস আপডেট করুন।", "Current preset: Dec 12, 2026 Draft Gazette. After Dec 26 objection period ends, verify final gazette rates above.")}
+            {t("বর্তমান ডেটা: চূড়ান্ত গেজেট — প্রজ্ঞাপন ২৯ ডিসেম্বর ২০২৬, কার্যকর ১ ডিসেম্বর ২০২৬। ডিসেম্বরের বেতন থেকেই নতুন হার প্রযোজ্য। আপনার পে-স্লিপের সাথে মিলিয়ে নিন; কারখানা বেশি দিলে Custom গ্রস বসান।", "Current data: final Gazette — notified Dec 29, 2026, effective Dec 1, 2026. The new rates apply from the December salary. Check against your pay slip; enter a custom gross if your factory pays more.")}
           </div>
         </div>
 
-        {/* 100% On-Device Storage & JSON Backup (No Login, No Server) */}
+        {/* On-Device Storage & JSON Backup (no login; records never leave the phone) */}
         <div className="glass-card p-3" style={{ background: "rgba(0, 180, 140, 0.10)", border: "1px solid rgba(0, 180, 140, 0.35)", padding: "16px", borderRadius: "12px", marginBottom: "20px" }}>
           <div style={{ color: "#4ade80", marginBottom: "8px", fontWeight: "bold" }}>
-            <i className="ri-smartphone-line"></i> {t("নিজস্ব ডিভাইস স্টোরেজ ও ব্যাকআপ (লগইন ও সার্ভার-মুক্ত)", "On-Device Storage & Backup (No Login / No Server)")}
+            <i className="ri-smartphone-line"></i> {t("নিজস্ব ডিভাইস স্টোরেজ ও ব্যাকআপ (লগইন ছাড়া)", "On-Device Storage & Backup (No Login)")}
           </div>
           <p style={{ fontSize: "0.8rem", color: "#ccc", marginBottom: "12px", lineHeight: 1.6 }}>
             {t(
-              "কোনো সার্ভার, অ্যাকাউন্ট বা লগইন নেই। আপনার সব হিসাব শুধু এই ফোনেই সেভ থাকে। Backup চাপলে Android-এর Save dialog বা browser download খুলবে; ফাইলের জায়গা নিজে বেছে নিন।",
-              "No server, account, or login. Records stay on this phone. Tap Backup, then choose a save location in Android or your browser."
+              "কোনো অ্যাকাউন্ট বা লগইন নেই। আপনার সব হিসাব শুধু এই ফোনেই সেভ থাকে — কোনো সার্ভারে যায় না। Backup চাপলে Android-এর Save dialog বা browser download খুলবে; ফাইলের জায়গা নিজে বেছে নিন।",
+              "No account or login. Your records stay on this phone and are never sent to a server. Tap Backup, then choose a save location in Android or your browser."
             )}
           </p>
           <div style={{ display: "flex", gap: "10px", flexWrap: "wrap" }}>
@@ -609,12 +637,33 @@ function SettingsForm({ context }) {
         <div className="glass-card" style={{ marginTop: "20px", padding: "14px", background: "rgba(255,255,255,0.025)", border: "1px solid rgba(255,255,255,0.08)", fontSize: "0.76rem" }}>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "8px" }}>
             <span style={{ color: "#e5e7eb", fontWeight: 700 }}><i className="ri-shield-check-line" style={{ color: "#4ade80" }}></i> {t("অ্যাপ তথ্য ও প্রাইভেসি নীতি", "About & Legal")}</span>
-            <span style={{ color: "#9eeeff", fontWeight: 800, fontSize: "0.72rem" }}>v3.6.0</span>
+            <span style={{ color: "#9eeeff", fontWeight: 800, fontSize: "0.72rem" }}>v{APP_VERSION}</span>
           </div>
           <div style={{ display: "flex", flexWrap: "wrap", gap: "8px" }}>
             <a href="https://myovertimebd.com/privacy-policy.html" target="_blank" rel="noopener noreferrer" style={{ color: "#7dd3fc", textDecoration: "none", padding: "5px 9px", borderRadius: "6px", border: "1px solid rgba(125,211,252,0.28)", background: "rgba(14,165,233,0.08)" }}>{t("প্রাইভেসি পলিসি", "Privacy Policy")}</a>
             <a href="https://myovertimebd.com/terms.html" target="_blank" rel="noopener noreferrer" style={{ color: "#d1d5db", textDecoration: "none", padding: "5px 9px", borderRadius: "6px", border: "1px solid rgba(255,255,255,0.16)", background: "rgba(255,255,255,0.04)" }}>{t("শর্তাবলি", "Terms")}</a>
           </div>
+          <label style={{ display: "flex", alignItems: "flex-start", gap: "8px", marginTop: "12px", color: "#cbd5e1", lineHeight: 1.5, cursor: "pointer" }}>
+            <input
+              type="checkbox"
+              checked={!statsOff}
+              onChange={(e) => {
+                const off = !e.target.checked;
+                try {
+                  if (off) localStorage.setItem(STATS_OFF_KEY, "1");
+                  else localStorage.removeItem(STATS_OFF_KEY);
+                } catch {}
+                setStatsOff(off);
+              }}
+              style={{ width: "auto", marginTop: "3px" }}
+            />
+            <span>
+              {t(
+                "বেনামি ব্যবহার-গণনা চালু — দিনে একবার শুধু অ্যাপের ভার্সন ও একটি এলোমেলো নম্বর যায়; তা থেকে আনুমানিক জেলা ধরা হয়। নাম, বেতন, OT বা কোনো হিসাব কখনো যায় না।",
+                "Anonymous usage count on — once a day only the app version and a random number are sent; an approximate district is derived from it. Your name, salary, OT and records are never sent."
+              )}
+            </span>
+          </label>
         </div>
 
         <div style={{ marginTop: "20px", textAlign: "center" }}>
