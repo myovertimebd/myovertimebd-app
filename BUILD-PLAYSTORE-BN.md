@@ -1,4 +1,4 @@
-# My Overtime BD (v3.6.0 Play Store Ready) — VS Code থেকে Android APK / Play Store (.aab) বিল্ড গাইড
+# My Overtime BD (v3.6.3 Play Store Ready) — VS Code থেকে Android APK / Play Store (.aab) বিল্ড গাইড
 
 এই প্রজেক্টে **Next.js Static Export (`out/`) + Capacitor Android (`android/`, API 36 / AGP 8.9.1 / Gradle 8.11.1)** সম্পূর্ণ সেটআপ করা আছে।
 অ্যাপটি **১০০% অফলাইন**, `android:allowBackup="false"`, কোনো লগইন/সার্ভার/Supabase নেই, ফন্ট ও Remix Icon লোকালেই বান্ডেল করা।
@@ -33,7 +33,7 @@ Android Studio ওপেন হলে:
 3. **Direct Signed `.apk` (`myovertimebd.com`-এর জন্য):** একই Keystore দিয়ে **APK → release** বিল্ড করে `myovertimebd-website/downloads/myovertimebd.apk`-এ আপলোড করুন।
 
 ## ৪) Google Play Store চেকলিস্ট
-- **App ID:** `com.myovertimebd.app` · **Version:** `versionCode 1` / `versionName "3.6.0"` · **Target SDK:** `API 36` (Android 16)
+- **App ID:** `com.myovertimebd.app` · **Version:** `versionCode 2` / `versionName "3.6.3"` · **Target SDK:** `API 36` (Android 16)
 - **Icon (512×512):** `public/icon-512.png`
 - **Feature Graphic (1024×500):** `myovertimebd-website/assets/playstore-feature-1024x500.png`
 - **Privacy Policy URL:** `https://myovertimebd.com/privacy-policy.html` *(বাধ্যতামূলক!)*
