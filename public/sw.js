@@ -1,4 +1,4 @@
-const CACHE_NAME = "my-overtime-v3.6.3";
+const CACHE_NAME = "my-overtime-v3.6.4";
 const NEW_HOME = new URL("/", self.location.origin).href;
 const PRECACHE_ASSETS = [
   "/",
