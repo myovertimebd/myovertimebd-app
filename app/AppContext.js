@@ -2,6 +2,7 @@
 
 import { createContext, useContext, useState, useEffect, useCallback } from "react";
 import CustomDialog from "./components/CustomDialog";
+import { upgradeRmg2026Apprentice } from "./lib/salary-calculator.mjs";
 
 const AppContext = createContext();
 
@@ -24,7 +25,7 @@ export const initialSettings = {
   nightMinHours: 7,
   payDay: 7,
   savingsGoal: 10,
-  holidayMultiplier: 2.0,
+  holidayMultiplier: 1,
   monthlyTargetOt: 0,
   bnDigits: false,
   reminderEnabled: false,
@@ -41,7 +42,11 @@ function normalizeSettings(saved) {
     ? { salaryStructure: "gazette-2023", medical: 750, transport: 450, food: 1250, allowance: 2450 }
     : {};
 
-  const merged = { ...initialSettings, ...legacyDefaults, ...saved };
+  let merged = { ...initialSettings, ...legacyDefaults, ...saved };
+
+  // v3.6.3: the draft data stored the apprentice wage as a lump sum; the gazette splits it.
+  merged = upgradeRmg2026Apprentice(merged);
+  if (Array.isArray(merged.salaryHistory)) merged.salaryHistory = merged.salaryHistory.map((record) => upgradeRmg2026Apprentice(record));
 
   // Upgrade older RMG 2026 saves that stored medical=0, transport=0, food=0, allowance=3230.
   if (

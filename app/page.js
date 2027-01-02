@@ -12,6 +12,7 @@ import PWAUpdatePrompt from "./components/PWAUpdatePrompt";
 import BrandSplash from "./components/BrandSplash";
 import NativeBackHandler from "./components/NativeBackHandler";
 import ShareModal from "./components/ShareModal";
+import RemoteControl from "./components/RemoteControl";
 import AppLockScreen, { PIN_STORAGE_KEY } from "./components/AppLockScreen";
 
 export default function Home() {
@@ -78,6 +79,7 @@ export default function Home() {
         )}
         <PWAUpdatePrompt />
         <PWAInstallPrompt />
+        {!showSplash && <RemoteControl />}
         <ShareModal isOpen={showShareModal} onClose={() => setShowShareModal(false)} />
       </div>
     </AppProvider>
