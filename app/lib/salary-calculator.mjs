@@ -3,9 +3,10 @@
  *
  * Independent of React and UI.
  * Covers:
- * - Dec 12, 2026 Draft RMG Gazette (Schedule A: Grades 1-4 + Apprentice)
+ * - RMG minimum wage Gazette issued 29 Dec 2026, effective 1 Dec 2026 (final; replaces the 12 Dec 2026 draft):
+ *   worker Grades 1-4 + Apprentice, and staff (employee) Grades 1-4
  * - 2023 Enacted RMG Gazette (legacy & backward comparison)
- * - Condition #4 (+৳2,000 minimum raise guarantee over 2023 gross)
+ * - +৳2,000 minimum raise guarantee over the current total wage
  * - 5% annual basic increment projector
  * - Flexible manual salary breakdown
  */
@@ -44,13 +45,25 @@ export const RMG_2023_ALLOWANCES = {
   annualIncrementPct: 9,
 };
 
-/** Minimum gross wage per grade, Dec 12, 2026 Draft RMG Gazette. */
+/** Status of the 2026 RMG wage data shown in the app. */
+export const RMG_2026_GAZETTE = { status: "final", issued: "2026-12-29", effectiveFrom: "2026-12-01" };
+
+/** Minimum gross wage per worker grade — final RMG Gazette (29 Dec 2026, effective 1 Dec 2026). */
 export const RMG_2026_GRADES = [
   { id: "g26-4", label: "গ্রেড ৪", labelEn: "Grade 4", roleBn: "সহকারী অপারেটর / হেলপার", gross: 17000, basic: 9180, house: 4590, medical: 1000, transport: 730, food: 1500, consolidated: false },
   { id: "g26-3", label: "গ্রেড ৩", labelEn: "Grade 3", roleBn: "জুনিয়র অপারেটর", gross: 19202, basic: 10648, house: 5324, medical: 1000, transport: 730, food: 1500, consolidated: false },
   { id: "g26-2", label: "গ্রেড ২", labelEn: "Grade 2", roleBn: "অপারেটর / দক্ষ", gross: 20000, basic: 11180, house: 5590, medical: 1000, transport: 730, food: 1500, consolidated: false },
   { id: "g26-1", label: "গ্রেড ১", labelEn: "Grade 1", roleBn: "সিনিয়র অপারেটর / প্যাটার্ন মাস্টার", gross: 21500, basic: 12180, house: 6090, medical: 1000, transport: 730, food: 1500, consolidated: false },
-  { id: "g26-apprentice", label: "শিক্ষানবিশ", labelEn: "Apprentice", roleBn: "প্রশিক্ষণার্থী (৩ মাস)", gross: 13505, basic: 13505, house: 0, medical: 0, transport: 0, food: 0, consolidated: true },
+  // The gazette splits the apprentice wage like every other grade (basic ৳6,850), so OT is (6,850 / 208) × 2.
+  { id: "g26-apprentice", label: "শিক্ষানবিশ", labelEn: "Apprentice", roleBn: "প্রশিক্ষণার্থী (৩ মাস)", gross: 13505, basic: 6850, house: 3425, medical: 1000, transport: 730, food: 1500, consolidated: false, apprentice: true },
+];
+
+/** Minimum gross wage per staff (employee / কর্মচারী) grade — same gazette. */
+export const RMG_2026_STAFF_GRADES = [
+  { id: "s26-4", label: "কর্মচারী গ্রেড ৪", labelEn: "Staff Grade 4", gross: 17450, basic: 9480, house: 4740, medical: 1000, transport: 730, food: 1500, consolidated: false },
+  { id: "s26-3", label: "কর্মচারী গ্রেড ৩", labelEn: "Staff Grade 3", gross: 21005, basic: 11850, house: 5925, medical: 1000, transport: 730, food: 1500, consolidated: false },
+  { id: "s26-2", label: "কর্মচারী গ্রেড ২", labelEn: "Staff Grade 2", gross: 22010, basic: 12520, house: 6260, medical: 1000, transport: 730, food: 1500, consolidated: false },
+  { id: "s26-1", label: "কর্মচারী গ্রেড ১", labelEn: "Staff Grade 1", gross: 26300, basic: 15380, house: 7690, medical: 1000, transport: 730, food: 1500, consolidated: false },
 ];
 
 /** Enacted 2023 RMG Gazette grades (for comparison & historical months). */
@@ -110,14 +123,15 @@ export function calculateGazette2023(grossSalary, options = {}) {
 }
 
 /**
- * RMG structure effective from December 2026 Draft Gazette.
+ * RMG structure of the final Gazette (29 Dec 2026), effective 1 December 2026.
  * Medical = 1,000 | Transport = 730 | Food = 1,500 (Total ৳3,230)
  * House rent = 50% of basic.
- * Apprentice (৳13,505) is consolidated with zero split allowances.
+ * Apprentice (৳13,505) uses the same split: basic 6,850 + house 3,425 + 3,230.
+ * `options.consolidated` remains only for an explicitly consolidated (lump-sum) wage.
  */
 export function calculateRmg2026(grossSalary, options = {}) {
   const gross = nonNegative(grossSalary);
-  const consolidated = Boolean(options.consolidated) || gross === 13505;
+  const consolidated = Boolean(options.consolidated);
 
   if (consolidated) {
     return {
@@ -158,9 +172,24 @@ export function calculateRmg2026(grossSalary, options = {}) {
 }
 
 /**
- * Condition #4 (Dec 12, 2026 Draft RMG Gazette):
- * No existing worker may receive less than a ৳2,000 gross increase over their 2023 wage.
- * Guaranteed gross = max(gradeFloorGross, prev2023Gross + 2000).
+ * v3.6.3 correction for saves made with the draft data, where the 2026 apprentice wage was
+ * stored as one lump sum (basic = ৳13,505, OT rate ৳129.86). Only that exact app-generated
+ * default is rewritten to the gazette split (basic ৳6,850, OT rate ৳65.87); anything the
+ * user entered differently is returned untouched.
+ */
+export function upgradeRmg2026Apprentice(pay) {
+  if (!pay || typeof pay !== "object" || pay.salaryStructure !== "rmg-2026") return pay;
+  if (Number(pay.gross) !== 13505 || Number(pay.basic) !== 13505 || Number(pay.house) !== 0) return pay;
+  if (Math.abs(Number(pay.hourlyRate) - 129.86) > 0.01) return pay;
+  const fixed = calculateRmg2026(13505);
+  return { ...pay, basic: fixed.basic, house: fixed.house, medical: fixed.medical, transport: fixed.transport, food: fixed.food, allowance: fixed.allowance, hourlyRate: fixed.hourlyRate };
+}
+
+/**
+ * Minimum-raise guarantee of the final Gazette (29 Dec 2026):
+ * after adjustment every worker/employee must get at least ৳2,000 more than their current total wage.
+ * Guaranteed gross = max(gradeFloorGross, currentGross + 2000).
+ * (The parameter keeps its old name `prev2023Gross`; it means the wage before the adjustment.)
  */
 export function checkCondition4({ prev2023Gross, gradeFloorGross = 17000 } = {}) {
   const prev = nonNegative(prev2023Gross);
@@ -182,7 +211,7 @@ export function checkCondition4({ prev2023Gross, gradeFloorGross = 17000 } = {})
 }
 
 /**
- * Annual basic increment projector (default 5% compounding per Dec 2026 draft).
+ * Annual basic increment projector (default 5% compounding per the 2026 Gazette).
  * House rent stays 50% of basic; fixed allowances (৳3,230) stay constant for RMG 2026.
  */
 export function calculateAnnualIncrement({ gross = 17000, pct = 5, years = 1, mode = "rmg-2026", consolidated = false } = {}) {

@@ -231,7 +231,9 @@ export function calculateEntry(entry, settings) {
     result.holiday = Number.isFinite(y) && Number.isFinite(m) && Number.isFinite(d)
       ? getHoliday(new Date(y, m - 1, d))
       : null;
-    result.multiplier = result.holiday ? num(s.holidayMultiplier, 2) || 2 : 1;
+    // v3.6.3: holiday OT uses the same OT rate as every other day. Any old saved
+    // holidayMultiplier setting is ignored; extra factory pay is added as a separate bill.
+    result.multiplier = 1;
     result.ot = num(entry.ot);
     result.otPay = result.ot * num(s.hourlyRate) * result.multiplier;
     result.tiffin = entry.tiffin ? num(s.tiffinRate, 30) : 0;
