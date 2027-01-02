@@ -85,9 +85,13 @@ test("calculateRmg2026, Gazette 2023, Apprentice, flexible & overtime helpers", 
   assert.equal(g4.hourlyRate, 88.27);
   assert.deepEqual(calculateSalaryBreakdown({ mode: "rmg-2026", gross: 17000 }), g4);
 
+  // Final gazette (29 Dec 2026): the apprentice wage is split like every other grade.
   const app26 = calculateRmg2026(13505);
-  assert.equal(app26.consolidated, true);
-  assert.equal(app26.allowance, 0);
+  assert.equal(app26.consolidated, false);
+  assert.equal(app26.basic, 6850);
+  assert.equal(app26.house, 3425);
+  assert.equal(app26.allowance, 3230);
+  assert.equal(app26.hourlyRate, 65.87);
 
   const g23 = calculateGazette2023(12500);
   assert.equal(g23.medical, 750);
@@ -169,9 +173,14 @@ test("isEidAzhaSeason, calculateEntry, and calculateMonth('all') work cleanly", 
     { id: "3", date: "2026-11-10", ot: 2, tiffin: false, night: false, friday: 0 }, // legacy entry without type
   ];
   assert.equal(getHoliday(new Date(2026, 11, 16)), "Victory Day");
-  assert.equal(calculateEntry(entries[0], settings).total, 830);
-  assert.equal(calculateMonth(entries, settings, "2026-12").grandTotal, 17000 + 725 + 830 + 5000);
-  assert.equal(calculateMonth(entries, settings, "all").grandTotal, 830 + 5000 + 200);
+  // v3.6.3: holiday OT is paid at the normal OT rate; an old saved holidayMultiplier (2) is ignored.
+  const victoryDay = calculateEntry(entries[0], settings);
+  assert.equal(victoryDay.holiday, "Victory Day");
+  assert.equal(victoryDay.multiplier, 1);
+  assert.equal(victoryDay.otPay, 400);
+  assert.equal(victoryDay.total, 430);
+  assert.equal(calculateMonth(entries, settings, "2026-12").grandTotal, 17000 + 725 + 430 + 5000);
+  assert.equal(calculateMonth(entries, settings, "all").grandTotal, 430 + 5000 + 200);
 });
 
 test("escapeHtml, amount-in-words, and generatePaySlipHTML escape safely", () => {
@@ -209,7 +218,7 @@ test("formatDigits, getNextPrayerKey, and entriesToCsv handle edge cases", () =>
     { gross: 17000, bonus: 725, hourlyRate: 100, tiffinRate: 30, nightRate: 50, holidayMultiplier: 2 }
   );
   assert.ok(csv.startsWith("\uFEFF"));
-  assert.ok(csv.includes('"2026-12-16","work","4","2","800","Yes","30","No","0","0","0","0","830"'));
+  assert.ok(csv.includes('"2026-12-16","work","4","1","400","Yes","30","No","0","0","0","0","430"'));
   assert.ok(csv.includes('"\'=CMD()"'));
 });
 
@@ -296,4 +305,110 @@ test("v3.5.0: advance/deduction reduce net grandTotal, punch-in/out OT, mismatch
   const h3 = await hashPin("9876");
   assert.equal(h1, h2);
   assert.notEqual(h1, h3);
+});
+
+import { APP_VERSION, compareVersions, pickUpdate, pickNotice, localDay, newInstallId, buildPingBody } from "../app/lib/remote.mjs";
+import { readFileSync } from "node:fs";
+
+test("v3.6.3: holiday pay slip shows the same rate and never a multiplier", () => {
+  const html = generatePaySlipHTML(
+    { year: 2026, monthIndex: 11 },
+    [{ id: "1", date: "2026-12-16", type: "work", ot: 4, tiffin: false, night: false, friday: 0 }],
+    { name: "A", salaryStructure: "rmg-2026", gross: 17000, basic: 9180, house: 4590, medical: 1000, transport: 730, food: 1500, bonus: 725, hourlyRate: 100, tiffinRate: 30, nightRate: 50, holidayMultiplier: 2 }
+  );
+  assert.ok(html.includes("সমান হার"));
+  assert.ok(!html.includes("2.0x"));
+});
+
+test("v3.6.3: version compare and update picking", () => {
+  assert.equal(compareVersions("3.6.4", "3.6.3"), 1);
+  assert.equal(compareVersions("3.10.0", "3.9.9"), 1);
+  assert.equal(compareVersions("3.6.3", "3.6.3"), 0);
+  assert.equal(compareVersions("3.6.2", "3.6.3"), -1);
+  assert.equal(compareVersions("garbage", "3.6.3"), 0);
+  const config = { releases: { pwa: { version: "3.6.4", notes: "fix" }, apk: { version: "3.6.3", notes: "" } } };
+  assert.deepEqual(pickUpdate(config, "pwa", "3.6.3"), { version: "3.6.4", notes: "fix" });
+  assert.equal(pickUpdate(config, "apk", "3.6.3"), null); // same version: no prompt
+  assert.equal(pickUpdate(config, "play", "3.6.3"), null); // nothing published for the channel
+  assert.equal(pickUpdate(null, "pwa", "3.6.3"), null);
+  assert.equal(pickUpdate({ releases: { pwa: { version: 7 } } }, "pwa", "3.6.3"), null);
+});
+
+test("v3.6.3: notices are shown once and prefer the user's language", () => {
+  const config = { notices: [
+    { id: 12, locale: "en", title: "Hello", body: "English" },
+    { id: 11, locale: "bn", title: "নোটিশ", body: "বাংলা" },
+    { id: 10, locale: "bn", title: "পুরোনো", body: "আগের" },
+  ] };
+  assert.equal(pickNotice(config, "bn", []).id, "11");
+  assert.equal(pickNotice(config, "en", []).id, "12");
+  assert.equal(pickNotice(config, "bn", ["11"]).id, "10");
+  assert.equal(pickNotice(config, "bn", ["10", "11"]).id, "12"); // falls back to the other language
+  assert.equal(pickNotice(config, "bn", [10, 11, 12]), null);
+  assert.equal(pickNotice({ notices: "bad" }, "bn", []), null);
+});
+
+test("v3.6.3: the daily check-in carries only id, channel and version", () => {
+  const id = newInstallId();
+  assert.match(id, /^[0-9a-f]{32}$/);
+  assert.notEqual(id, newInstallId());
+  const body = JSON.parse(buildPingBody(id, "apk"));
+  assert.deepEqual(Object.keys(body).sort(), ["channel", "id", "version"]);
+  assert.equal(body.version, APP_VERSION);
+  assert.equal(JSON.parse(buildPingBody(id, "anything-else")).channel, "pwa");
+  assert.equal(localDay(new Date(2027, 0, 2, 23, 59)), "2027-01-02");
+});
+
+test("v3.6.3: every version string in the project agrees", () => {
+  const read = (p) => readFileSync(new URL(p, import.meta.url), "utf8");
+  assert.equal(JSON.parse(read("../package.json")).version, APP_VERSION);
+  assert.ok(read("../public/sw.js").includes(`my-overtime-v${APP_VERSION}`));
+  const gradle = read("../android/app/build.gradle");
+  assert.ok(gradle.includes(`versionName "${APP_VERSION}"`));
+  assert.ok(Number(/versionCode (\d+)/.exec(gradle)[1]) >= 2);
+});
+
+import { RMG_2026_GRADES, RMG_2026_STAFF_GRADES, RMG_2026_GAZETTE, upgradeRmg2026Apprentice } from "../app/lib/salary-calculator.mjs";
+
+test("v3.6.3: final RMG gazette (29 Dec 2026) — every worker and staff grade adds up and matches the calculator", () => {
+  assert.deepEqual(RMG_2026_GAZETTE, { status: "final", issued: "2026-12-29", effectiveFrom: "2026-12-01" });
+  const expected = {
+    "g26-4": [17000, 9180, 4590], "g26-3": [19202, 10648, 5324], "g26-2": [20000, 11180, 5590], "g26-1": [21500, 12180, 6090],
+    "g26-apprentice": [13505, 6850, 3425],
+    "s26-4": [17450, 9480, 4740], "s26-3": [21005, 11850, 5925], "s26-2": [22010, 12520, 6260], "s26-1": [26300, 15380, 7690],
+  };
+  const all = [...RMG_2026_GRADES, ...RMG_2026_STAFF_GRADES];
+  assert.equal(all.length, 9);
+  for (const g of all) {
+    const [gross, basic, house] = expected[g.id];
+    assert.deepEqual([g.gross, g.basic, g.house], [gross, basic, house], g.id);
+    assert.equal(g.basic + g.house + g.medical + g.transport + g.food, g.gross, g.id);
+    assert.equal(g.house * 2, g.basic, g.id);
+    const calc = calculateRmg2026(g.gross);
+    assert.deepEqual([calc.basic, calc.house, calc.allowance, calc.consolidated], [basic, house, 3230, false], g.id);
+    assert.equal(calc.hourlyRate, Number(((basic / 208) * 2).toFixed(2)), g.id);
+  }
+  // Examples printed in the gazette for the +2,000 guarantee.
+  assert.equal(checkCondition4({ prev2023Gross: 16500, gradeFloorGross: 17000 }).guaranteedGross, 18500);
+  assert.equal(checkCondition4({ prev2023Gross: 17000, gradeFloorGross: 17000 }).guaranteedGross, 19000);
+  assert.equal(checkCondition4({ prev2023Gross: 17300, gradeFloorGross: 17000 }).guaranteedGross, 19300);
+  assert.equal(checkCondition4({ prev2023Gross: 20500, gradeFloorGross: 22010 }).guaranteedGross, 22500);
+  assert.equal(checkCondition4({ prev2023Gross: 22010, gradeFloorGross: 22010 }).guaranteedGross, 24010);
+  // Gazette example for the 5% yearly increment: basic 11,180 -> 11,739.
+  assert.equal(calculateAnnualIncrement({ gross: 20000, pct: 5, years: 1 }).projections[0].basic, 11739);
+});
+
+test("v3.6.3: only the old app-generated apprentice default is corrected; other saves are untouched", () => {
+  const old = { salaryStructure: "rmg-2026", gross: 13505, basic: 13505, house: 0, medical: 0, transport: 0, food: 0, allowance: 0, hourlyRate: 129.86, bonus: 725 };
+  const fixed = upgradeRmg2026Apprentice(old);
+  assert.deepEqual([fixed.basic, fixed.house, fixed.medical, fixed.transport, fixed.food, fixed.allowance, fixed.hourlyRate], [6850, 3425, 1000, 730, 1500, 3230, 65.87]);
+  assert.equal(fixed.gross, 13505);
+  assert.equal(fixed.bonus, 725);
+  const grade4 = { salaryStructure: "rmg-2026", gross: 17000, basic: 9180, house: 4590, hourlyRate: 88.27 };
+  assert.equal(upgradeRmg2026Apprentice(grade4), grade4);
+  const custom = { ...old, hourlyRate: 100 };
+  assert.equal(upgradeRmg2026Apprentice(custom), custom);
+  const legacy = { salaryStructure: "gazette-2023", gross: 9875, basic: 9875, house: 0, hourlyRate: 94.95 };
+  assert.equal(upgradeRmg2026Apprentice(legacy), legacy);
+  assert.equal(upgradeRmg2026Apprentice(null), null);
 });
