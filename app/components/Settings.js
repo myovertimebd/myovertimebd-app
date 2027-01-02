@@ -16,7 +16,7 @@ import {
 } from "../lib/salary-calculator.mjs";
 import { hashPin, num, pickPay, withNewSalary } from "../lib/pay.mjs";
 import { PIN_STORAGE_KEY } from "./AppLockScreen";
-import { APP_VERSION, STATS_OFF_KEY } from "../lib/remote.mjs";
+import { APP_VERSION } from "../lib/remote.mjs";
 
 export default function Settings() {
   const context = useAppContext();
@@ -59,7 +59,6 @@ function SettingsForm({ context }) {
   const [incrementPct, setIncrementPct] = useState(5);
   const [incrementYears, setIncrementYears] = useState(3);
   const [newPin, setNewPin] = useState("");
-  const [statsOff, setStatsOff] = useState(() => typeof window !== "undefined" && localStorage.getItem(STATS_OFF_KEY) === "1");
   const [pinEnabled, setPinEnabled] = useState(() =>
     typeof window !== "undefined" ? Boolean(localStorage.getItem(PIN_STORAGE_KEY)) : false
   );
@@ -595,26 +594,11 @@ function SettingsForm({ context }) {
           </div>
         </div>
 
-        <div className="glass-card" style={{ padding: "12px 14px", marginBottom: "18px", background: "rgba(255,213,0,0.06)", border: "1px solid rgba(255,213,0,0.28)", fontSize: "0.76rem" }}>
-          <div style={{ color: "#ffd500", fontWeight: 700, marginBottom: "4px" }}>
-            <i className="ri-government-line"></i> {t("RMG ২০২৬ গেজেট: চূড়ান্ত", "RMG 2026 Gazette: Final")}
-          </div>
-          <div style={{ color: "#ddd", lineHeight: 1.5 }}>
-            {t("বর্তমান ডেটা: চূড়ান্ত গেজেট — প্রজ্ঞাপন ২৯ ডিসেম্বর ২০২৬, কার্যকর ১ ডিসেম্বর ২০২৬। ডিসেম্বরের বেতন থেকেই নতুন হার প্রযোজ্য। আপনার পে-স্লিপের সাথে মিলিয়ে নিন; কারখানা বেশি দিলে Custom গ্রস বসান।", "Current data: final Gazette — notified Dec 29, 2026, effective Dec 1, 2026. The new rates apply from the December salary. Check against your pay slip; enter a custom gross if your factory pays more.")}
-          </div>
-        </div>
-
         {/* On-Device Storage & JSON Backup (no login; records never leave the phone) */}
         <div className="glass-card p-3" style={{ background: "rgba(0, 180, 140, 0.10)", border: "1px solid rgba(0, 180, 140, 0.35)", padding: "16px", borderRadius: "12px", marginBottom: "20px" }}>
           <div style={{ color: "#4ade80", marginBottom: "8px", fontWeight: "bold" }}>
             <i className="ri-smartphone-line"></i> {t("নিজস্ব ডিভাইস স্টোরেজ ও ব্যাকআপ (লগইন ছাড়া)", "On-Device Storage & Backup (No Login)")}
           </div>
-          <p style={{ fontSize: "0.8rem", color: "#ccc", marginBottom: "12px", lineHeight: 1.6 }}>
-            {t(
-              "কোনো অ্যাকাউন্ট বা লগইন নেই। আপনার সব হিসাব শুধু এই ফোনেই সেভ থাকে — কোনো সার্ভারে যায় না। Backup চাপলে Android-এর Save dialog বা browser download খুলবে; ফাইলের জায়গা নিজে বেছে নিন।",
-              "No account or login. Your records stay on this phone and are never sent to a server. Tap Backup, then choose a save location in Android or your browser."
-            )}
-          </p>
           <div style={{ display: "flex", gap: "10px", flexWrap: "wrap" }}>
             <button type="button" onClick={handleExportBackup} style={{ flex: 1, minWidth: "130px", background: "#059669", color: "#fff", border: 0, padding: "11px", borderRadius: "8px", fontWeight: 700, cursor: "pointer" }}>
               <i className="ri-download-2-line"></i> {t("ফোনে Backup সেভ", "Save Backup JSON")}
@@ -643,27 +627,6 @@ function SettingsForm({ context }) {
             <a href="https://myovertimebd.com/privacy-policy.html" target="_blank" rel="noopener noreferrer" style={{ color: "#7dd3fc", textDecoration: "none", padding: "5px 9px", borderRadius: "6px", border: "1px solid rgba(125,211,252,0.28)", background: "rgba(14,165,233,0.08)" }}>{t("প্রাইভেসি পলিসি", "Privacy Policy")}</a>
             <a href="https://myovertimebd.com/terms.html" target="_blank" rel="noopener noreferrer" style={{ color: "#d1d5db", textDecoration: "none", padding: "5px 9px", borderRadius: "6px", border: "1px solid rgba(255,255,255,0.16)", background: "rgba(255,255,255,0.04)" }}>{t("শর্তাবলি", "Terms")}</a>
           </div>
-          <label style={{ display: "flex", alignItems: "flex-start", gap: "8px", marginTop: "12px", color: "#cbd5e1", lineHeight: 1.5, cursor: "pointer" }}>
-            <input
-              type="checkbox"
-              checked={!statsOff}
-              onChange={(e) => {
-                const off = !e.target.checked;
-                try {
-                  if (off) localStorage.setItem(STATS_OFF_KEY, "1");
-                  else localStorage.removeItem(STATS_OFF_KEY);
-                } catch {}
-                setStatsOff(off);
-              }}
-              style={{ width: "auto", marginTop: "3px" }}
-            />
-            <span>
-              {t(
-                "বেনামি ব্যবহার-গণনা চালু — দিনে একবার শুধু অ্যাপের ভার্সন ও একটি এলোমেলো নম্বর যায়; তা থেকে আনুমানিক জেলা ধরা হয়। নাম, বেতন, OT বা কোনো হিসাব কখনো যায় না।",
-                "Anonymous usage count on — once a day only the app version and a random number are sent; an approximate district is derived from it. Your name, salary, OT and records are never sent."
-              )}
-            </span>
-          </label>
         </div>
 
         <div style={{ marginTop: "20px", textAlign: "center" }}>

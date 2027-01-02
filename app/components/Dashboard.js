@@ -9,7 +9,7 @@ import {
   formatDigits,
   getAutoBills,
   getBanglaDate,
-  getNextHoliday,
+  buildTickerText,
   getNextPrayerKey,
   getPaydayCountdown,
   isEidAzhaSeason,
@@ -17,6 +17,7 @@ import {
   settingsForMonth,
   toBnDigits,
 } from "../lib/pay.mjs";
+import { TICKER_KEY, TICKER_EVENT } from "../lib/remote.mjs";
 
 const PRAYER_CACHE_KEY = "my_ot_prayer_cache_v1";
 
@@ -92,6 +93,19 @@ export default function Dashboard({ setActiveTab, setShareModal, isLocked = fals
     const parsed = JSON.parse(shiftsSnapshot);
     if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) shifts = parsed;
   } catch {}
+
+  const tickerSnapshot = useSyncExternalStore(
+    (callback) => {
+      if (typeof window === "undefined") return () => {};
+      window.addEventListener(TICKER_EVENT, callback);
+      return () => window.removeEventListener(TICKER_EVENT, callback);
+    },
+    () => {
+      if (typeof window === "undefined") return "";
+      try { return localStorage.getItem(TICKER_KEY) || ""; } catch { return ""; }
+    },
+    () => ""
+  );
 
   const [showSavingsAndShift, setShowSavingsAndShift] = useState(false);
 
@@ -263,16 +277,17 @@ export default function Dashboard({ setActiveTab, setShareModal, isLocked = fals
     };
   }, [isLocked]);
 
-  const nextH = getNextHoliday(today);
   const diffSalary = getPaydayCountdown(today, settings.payDay || 7);
 
-  const hName = lang === "en" ? nextH.engName : nextH.bnName;
-  let holidayDiffText = "";
-  if (nextH.diff === 0) holidayDiffText = lang === "en" ? ` • Today is <b>${hName}</b>!` : ` • আজ <b>${hName}</b>!`;
-  else if (nextH.diff > 0) holidayDiffText = lang === "en" ? ` • ${hName} in <b>${nextH.diff} days</b>` : ` • ${hName} আর মাত্র <b>${nextH.diff} দিন</b> পরে`;
-  const countdownText = lang === "en"
-    ? `Payday in <b>${diffSalary} days</b>${holidayDiffText} • Don't forget to log today's work!`
-    : `বেতন আর মাত্র <b>${diffSalary} দিন</b> বাকি${holidayDiffText} • আজকের কাজ সেভ করতে ভুলবেন না!`;
+  // Running line: pay-day and next-holiday countdowns, plus the owner's text from the admin panel.
+  let remoteTicker = null;
+  try {
+    const parsed = JSON.parse(tickerSnapshot);
+    if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) remoteTicker = parsed;
+  } catch {}
+  const countdownText = buildTickerText({ today, payDay: settings.payDay || 7, lang: lang === "en" ? "en" : "bn", bnDigits: useBn, remote: remoteTicker });
+  // Longer lines get more time so the reading speed stays the same.
+  const tickerSeconds = Math.max(12, Math.round(countdownText.replace(/<\/?b>/g, "").length * 0.17));
 
   const targetSavings = Math.round(grandTotal * ((settings.savingsGoal || 10) / 100));
   const savingsPercent = targetSavings > 0 ? Math.min(100, Math.round((actualSavings / targetSavings) * 100)) : 0;
@@ -390,9 +405,9 @@ export default function Dashboard({ setActiveTab, setShareModal, isLocked = fals
       }}>
         <i className="ri-notification-3-line" style={{ color: "#ffd500", flexShrink: 0 }}></i>
         <div className="ticker-viewport">
-          <div className="ticker-track">
-            <span>{renderInlineBold(countdownText)}</span>
-            <span aria-hidden="true" style={{ paddingLeft: "48px" }}>{renderInlineBold(countdownText)}</span>
+          <div className="ticker-track" style={{ animationDuration: `${tickerSeconds}s` }}>
+            <span style={{ paddingRight: "48px" }}>{renderInlineBold(countdownText)}</span>
+            <span aria-hidden="true" style={{ paddingRight: "48px" }}>{renderInlineBold(countdownText)}</span>
           </div>
         </div>
       </div>
@@ -411,7 +426,7 @@ export default function Dashboard({ setActiveTab, setShareModal, isLocked = fals
             <div style={{ textAlign: "left", lineHeight: 1.18 }}>
               <div className="pwc-brand-title">MY OVERTIME</div>
               <div className="pwc-edition-pill">
-                {settings.salaryStructure === "gazette-2023" ? "GAZETTE 2023" : "RMG 2026 DRAFT"}
+                {settings.salaryStructure === "gazette-2023" ? "GAZETTE 2023" : "RMG 2026 FINAL"}
               </div>
             </div>
           </div>
@@ -499,7 +514,7 @@ export default function Dashboard({ setActiveTab, setShareModal, isLocked = fals
           )}
           <div>
             <small>{t("বেতনের বাকি", "Payday")}</small>
-            <b>{fd(diffSalary)}{t(" দিন", "d")}</b>
+            <b>{diffSalary === 0 ? t("আজ", "Today") : `${fd(diffSalary)}${t(" দিন", "d")}`}</b>
           </div>
         </div>
       </div>
@@ -1079,10 +1094,20 @@ export default function Dashboard({ setActiveTab, setShareModal, isLocked = fals
         }
         .ticker-track {
           display: inline-flex;
+          /* Full width of both copies. globals.css caps every element at max-width: 100%, which made
+             the track only as wide as the screen: the line restarted after half a screen and the
+             two copies were drawn over each other. */
+          width: max-content;
+          max-width: none;
           font-size: 0.85rem;
           color: #eee;
           font-weight: 500;
           animation: tickerScroll 18s linear infinite;
+        }
+        .ticker-track span {
+          flex: none;
+          max-width: none;
+          white-space: nowrap;
         }
         .countdown-ticker:hover .ticker-track {
           animation-play-state: paused;
@@ -1094,6 +1119,13 @@ export default function Dashboard({ setActiveTab, setShareModal, isLocked = fals
         @media (prefers-reduced-motion: reduce) {
           .ticker-track {
             animation: none;
+            width: auto;
+            max-width: 100%;
+            white-space: normal;
+          }
+          .ticker-track span {
+            flex: 1 1 auto;
+            max-width: 100%;
             white-space: normal;
           }
           .ticker-track span:last-child { display: none; }

@@ -56,7 +56,7 @@ export default function Utilities({ onBack }) {
   const getRamadanCountdown = () => {
     const today = new Date();
     const todayMidnight = new Date(today.getFullYear(), today.getMonth(), today.getDate());
-    const ramadanDate = new Date(2027, 1, 7);
+    const ramadanDate = new Date(2027, 1, 9);
     const diff = Math.ceil((ramadanDate - todayMidnight) / 86400000);
     return diff > 0 ? diff : 0;
   };
@@ -125,7 +125,7 @@ export default function Utilities({ onBack }) {
                 border: h.diff === 0 ? "1px solid #ff4444" : "1px solid rgba(0,243,255,0.2)",
                 padding: "4px 10px", borderRadius: "12px", fontSize: "0.75rem", fontWeight: "bold", whiteSpace: "nowrap",
               }}>
-                {h.diff === 0 ? t("আজ", "Today") : t(`${h.diff} দিন বাকি`, `${h.diff}d left`)}
+                {h.phase === "after" ? t("ছুটি চলছে", "Ongoing") : h.diff === 0 ? t("আজ", "Today") : t(`${h.diff} দিন বাকি`, `${h.diff}d left`)}
               </span>
             </div>
           ))}
@@ -138,7 +138,7 @@ export default function Utilities({ onBack }) {
           <span><i className="ri-moon-clear-line"></i> {t("রমজান ২০২৭ (১৪৪৮ হিজরি)", "Ramadan 2027 (1448 AH)")}</span>
         </div>
         <p style={{ fontSize: "0.78rem", color: "#ccc", marginTop: "6px" }}>
-          {t("সম্ভাব্য তারিখ: ৭ ফেব্রুয়ারি ২০২৭ (চাঁদ দেখার ওপর নির্ভরশীল)", "Expected start: Feb 7, 2027 (moon sighting)")}
+          {t("সম্ভাব্য তারিখ: ৯ ফেব্রুয়ারি ২০২৭ (চাঁদ দেখার ওপর নির্ভরশীল)", "Expected start: Feb 9, 2027 (moon sighting)")}
         </p>
         <div style={{ marginTop: "10px", padding: "10px", background: "rgba(0,0,0,0.3)", borderRadius: "8px", fontSize: "0.82rem", color: "#fff" }}>
           {t("রমজান শুরু হতে আর ", "Starts in ")}<b style={{ color: "var(--primary)" }}>{getRamadanCountdown()}</b>{t(" দিন বাকি", " days")}

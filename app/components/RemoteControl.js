@@ -4,8 +4,8 @@ import { useEffect, useState } from "react";
 import { useAppContext } from "../AppContext";
 import {
   APP_VERSION, REMOTE_API, APK_DOWNLOAD_URL,
-  INSTALL_ID_KEY, PING_DAY_KEY, STATS_OFF_KEY, SEEN_NOTICES_KEY, UPDATE_SNOOZE_KEY,
-  pickUpdate, pickNotice, localDay, newInstallId, buildPingBody,
+  INSTALL_ID_KEY, PING_DAY_KEY, STATS_OFF_KEY, SEEN_NOTICES_KEY, UPDATE_SNOOZE_KEY, TICKER_KEY, TICKER_EVENT,
+  pickUpdate, pickNotice, pickTicker, localDay, newInstallId, buildPingBody,
 } from "../lib/remote.mjs";
 
 // Shown on top of the app when the owner publishes a new version or a notice in the admin panel.
@@ -60,6 +60,14 @@ export default function RemoteControl() {
           if (found && !snoozed) setUpdate(found);
           const fresh = pickNotice(config, lang, readJson(SEEN_NOTICES_KEY, []));
           if (fresh) setNotice(fresh);
+          // Home-screen running line: keep the owner's published text for offline use,
+          // and drop it again as soon as the owner stops it.
+          try {
+            const ticker = pickTicker(config);
+            if (ticker) localStorage.setItem(TICKER_KEY, JSON.stringify(ticker));
+            else localStorage.removeItem(TICKER_KEY);
+            window.dispatchEvent(new Event(TICKER_EVENT));
+          } catch {}
         }
       } catch {
         // Offline or server unavailable: the app keeps working exactly as before.
