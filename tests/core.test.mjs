@@ -12,6 +12,10 @@ import {
   getNextPrayerKey,
   getPaydayCountdown,
   getUpcomingHolidays,
+  getNextHoliday,
+  buildTickerText,
+  tickerParts,
+  cleanTickerText,
   holidaysForYear,
   isEidAzhaSeason,
   makeEntryId,
@@ -307,7 +311,7 @@ test("v3.5.0: advance/deduction reduce net grandTotal, punch-in/out OT, mismatch
   assert.notEqual(h1, h3);
 });
 
-import { APP_VERSION, compareVersions, pickUpdate, pickNotice, localDay, newInstallId, buildPingBody } from "../app/lib/remote.mjs";
+import { APP_VERSION, compareVersions, pickUpdate, pickNotice, pickTicker, localDay, newInstallId, buildPingBody } from "../app/lib/remote.mjs";
 import { readFileSync } from "node:fs";
 
 test("v3.6.3: holiday pay slip shows the same rate and never a multiplier", () => {
@@ -365,7 +369,20 @@ test("v3.6.3: every version string in the project agrees", () => {
   assert.ok(read("../public/sw.js").includes(`my-overtime-v${APP_VERSION}`));
   const gradle = read("../android/app/build.gradle");
   assert.ok(gradle.includes(`versionName "${APP_VERSION}"`));
-  assert.ok(Number(/versionCode (\d+)/.exec(gradle)[1]) >= 2);
+  assert.ok(Number(/versionCode (\d+)/.exec(gradle)[1]) >= 3);
+});
+
+test("v3.6.4: the home card says FINAL and Settings no longer carries the removed blocks", () => {
+  const read = (p) => readFileSync(new URL(p, import.meta.url), "utf8");
+  assert.equal(APP_VERSION, "3.6.4");
+  const dashboard = read("../app/components/Dashboard.js");
+  assert.ok(dashboard.includes("RMG 2026 FINAL") && !dashboard.includes("RMG 2026 DRAFT"));
+  const settings = read("../app/components/Settings.js");
+  for (const gone of ["RMG 2026 Gazette: Final", "No account or login.", "Anonymous usage count on"]) assert.ok(!settings.includes(gone), gone);
+  // Backup and restore stay: they are the only way to move records to another phone.
+  for (const kept of ["handleExportBackup", "handleImportBackup", "privacy-policy.html", "terms.html"]) assert.ok(settings.includes(kept), kept);
+  // A user who switched the anonymous count off in v3.6.3 stays switched off.
+  assert.ok(read("../app/components/RemoteControl.js").includes('localStorage.getItem(STATS_OFF_KEY) === "1"'));
 });
 
 import { RMG_2026_GRADES, RMG_2026_STAFF_GRADES, RMG_2026_GAZETTE, upgradeRmg2026Apprentice } from "../app/lib/salary-calculator.mjs";
@@ -411,4 +428,120 @@ test("v3.6.3: only the old app-generated apprentice default is corrected; other 
   const legacy = { salaryStructure: "gazette-2023", gross: 9875, basic: 9875, house: 0, hourlyRate: 94.95 };
   assert.equal(upgradeRmg2026Apprentice(legacy), legacy);
   assert.equal(upgradeRmg2026Apprentice(null), null);
+});
+
+test("holiday countdown points at the festival day, not the first day of the holiday block", () => {
+  // Official 2027 list: Eid-ul-Fitr holiday 8-12 March, Eid day 10 March.
+  const early = getNextHoliday(new Date(2027, 2, 6)); // 6 March: Shab-e-Qadr (7 March) comes first
+  assert.equal(early.engName, "Shab-e-Qadr");
+  assert.equal(early.diff, 1);
+  const list = getUpcomingHolidays(new Date(2027, 2, 6), 3);
+  assert.deepEqual(list.map((h) => h.engName), ["Shab-e-Qadr", "Eid-ul-Fitr", "Independence Day"]);
+  assert.equal(list[1].dateStr, "Mar 10");
+  assert.equal(list[1].diff, 4);
+
+  const firstHolidayDay = getNextHoliday(new Date(2027, 2, 8));
+  assert.equal(firstHolidayDay.engName, "Eid-ul-Fitr");
+  assert.equal(firstHolidayDay.diff, 2, "8 March is a holiday but Eid is still two days away");
+  assert.equal(firstHolidayDay.phase, "upcoming");
+  assert.equal(getNextHoliday(new Date(2027, 2, 10)).diff, 0);
+  const dayAfter = getNextHoliday(new Date(2027, 2, 11));
+  assert.equal(dayAfter.engName, "Eid-ul-Fitr");
+  assert.equal(dayAfter.phase, "after");
+  assert.equal(getNextHoliday(new Date(2027, 2, 13)).engName, "Independence Day");
+
+  // Eid-ul-Azha holiday 15-20 May, Eid day 17 May; 20 May is also Buddha Purnima.
+  assert.equal(getNextHoliday(new Date(2027, 4, 15)).diff, 2);
+  assert.equal(getNextHoliday(new Date(2027, 4, 19)).phase, "after");
+  assert.equal(getNextHoliday(new Date(2027, 4, 20)).engName, "Eid-ul-Azha / Buddha Purnima");
+
+  // Across the year end: after Christmas 2027 the next one is 21 February 2028.
+  const nextYear = getNextHoliday(new Date(2027, 11, 26));
+  assert.equal(nextYear.engName, "Shaheed Day");
+  assert.equal(nextYear.year, 2028);
+  assert.equal(nextYear.diff, 57);
+});
+
+test("running line: correct wording, digits follow the setting, no '0 days' and no early 'today is Eid'", () => {
+  const bn = (date, extra = {}) => buildTickerText({ today: date, payDay: 7, lang: "bn", bnDigits: true, ...extra });
+  const en = (date, extra = {}) => buildTickerText({ today: date, payDay: 7, lang: "en", ...extra });
+
+  assert.equal(
+    bn(new Date(2027, 0, 2)),
+    "বেতনের আর <b>৫ দিন</b> বাকি • পবিত্র শবে বরাত আর <b>২২ দিন</b> পরে (২৪ জানুয়ারি, চাঁদ দেখা সাপেক্ষে) • আজকের কাজ সেভ করতে ভুলবেন না!"
+  );
+  assert.equal(
+    en(new Date(2027, 0, 2)),
+    "Payday in <b>5 days</b> • Shab-e-Barat in <b>22 days</b> (Jan 24, subject to moon sighting) • Don't forget to log today's work!"
+  );
+
+  // The user's "Bengali digits" setting is off by default: the line then uses the same digits as the rest of the screen.
+  assert.equal(
+    buildTickerText({ today: new Date(2027, 0, 2), payDay: 7, lang: "bn" }),
+    "বেতনের আর <b>5 দিন</b> বাকি • পবিত্র শবে বরাত আর <b>22 দিন</b> পরে (24 জানুয়ারি, চাঁদ দেখা সাপেক্ষে) • আজকের কাজ সেভ করতে ভুলবেন না!"
+  );
+
+  // Pay day itself and the day before.
+  assert.match(bn(new Date(2027, 0, 7)), /^আজ <b>বেতনের দিন<\/b>! • /);
+  assert.match(bn(new Date(2027, 0, 6)), /^<b>আগামীকাল<\/b> বেতনের দিন • /);
+  assert.doesNotMatch(bn(new Date(2027, 0, 7)), /০ দিন|0 দিন/);
+  assert.match(en(new Date(2027, 0, 7)), /^<b>Payday is today<\/b>! • /);
+
+  // 8 March 2027 is the first Eid holiday, but Eid itself is 10 March.
+  assert.match(bn(new Date(2027, 2, 8)), /পবিত্র ঈদুল ফিতর আর <b>২ দিন<\/b> পরে \(১০ মার্চ, চাঁদ দেখা সাপেক্ষে\)/);
+  assert.doesNotMatch(bn(new Date(2027, 2, 8)), /আজ <b>পবিত্র ঈদুল ফিতর/);
+  assert.match(bn(new Date(2027, 2, 9)), /আগামীকাল <b>পবিত্র ঈদুল ফিতর<\/b> \(চাঁদ দেখা সাপেক্ষে\)/);
+  assert.match(bn(new Date(2027, 2, 10)), /আজ <b>পবিত্র ঈদুল ফিতর<\/b>!/);
+  assert.match(bn(new Date(2027, 2, 11)), /<b>পবিত্র ঈদুল ফিতর<\/b>-এর ছুটি চলছে/);
+  // A fixed-date holiday carries no moon note.
+  assert.match(bn(new Date(2027, 2, 20)), /স্বাধীনতা দিবস আর <b>৬ দিন<\/b> পরে \(২৬ মার্চ\)/);
+
+  // No ASCII digits are left in the Bengali line on any day of 2027.
+  for (let d = new Date(2027, 0, 1); d.getFullYear() === 2027; d.setDate(d.getDate() + 1)) {
+    const line = bn(new Date(d));
+    assert.doesNotMatch(line, /[0-9]/, `ASCII digit on ${d.toDateString()}: ${line}`);
+    assert.equal(tickerParts({ today: new Date(d), lang: "bn" }).length, 3);
+    assert.doesNotMatch(buildTickerText({ today: new Date(d), lang: "bn" }), /[০-৯]/, "digits setting off: no Bengali digits");
+  }
+});
+
+test("running line obeys the owner's admin-panel settings and stays plain text", () => {
+  const day = new Date(2027, 0, 2);
+  const own = { text: "সবাইকে নতুন বছরের শুভেচ্ছা", pay: true, holiday: true };
+  assert.equal(
+    buildTickerText({ today: day, lang: "bn", bnDigits: true, remote: own }),
+    "বেতনের আর <b>৫ দিন</b> বাকি • পবিত্র শবে বরাত আর <b>২২ দিন</b> পরে (২৪ জানুয়ারি, চাঁদ দেখা সাপেক্ষে) • সবাইকে নতুন বছরের শুভেচ্ছা"
+  );
+  assert.equal(buildTickerText({ today: day, lang: "bn", remote: { ...own, holiday: false } }), "বেতনের আর <b>5 দিন</b> বাকি • সবাইকে নতুন বছরের শুভেচ্ছা");
+  assert.equal(buildTickerText({ today: day, lang: "bn", remote: { ...own, pay: false, holiday: false } }), "সবাইকে নতুন বছরের শুভেচ্ছা");
+  // English-language users also see the owner's sentence.
+  assert.match(buildTickerText({ today: day, lang: "en", remote: own }), / • সবাইকে নতুন বছরের শুভেচ্ছা$/);
+  // Markup from the server can never become markup in the app.
+  assert.equal(cleanTickerText("  <b>নমস্কার</b>\n <script>x</script> "), "bনমস্কার/b scriptx/script");
+  assert.equal(cleanTickerText("ক".repeat(400)).length, 160);
+  // An empty owner text falls back to the built-in sentence.
+  assert.match(buildTickerText({ today: day, lang: "bn", remote: { text: "   ", pay: true, holiday: true } }), /আজকের কাজ সেভ করতে ভুলবেন না!$/);
+});
+
+test("pickTicker accepts only a well-formed published ticker", () => {
+  assert.equal(pickTicker(null), null);
+  assert.equal(pickTicker({}), null);
+  assert.equal(pickTicker({ ticker: null }), null);
+  assert.equal(pickTicker({ ticker: "লেখা" }), null);
+  assert.equal(pickTicker({ ticker: { text: 5 } }), null);
+  assert.equal(pickTicker({ ticker: { text: "  " } }), null);
+  assert.deepEqual(pickTicker({ ticker: { id: 3, text: " শুভেচ্ছা  সবাইকে ", pay: false } }), { text: "শুভেচ্ছা সবাইকে", pay: false, holiday: true });
+  assert.deepEqual(pickTicker({ ticker: { text: "<i>x</i>", pay: true, holiday: false } }), { text: "ix/i", pay: true, holiday: false });
+  assert.equal(pickTicker({ ticker: { text: "ক".repeat(500) } }).text.length, 160);
+});
+
+test("running line layout: the track is not capped to the screen width (copies must not overlap)", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const dashboard = await readFile(new URL("../app/components/Dashboard.js", import.meta.url), "utf8");
+  const track = dashboard.slice(dashboard.indexOf(".ticker-track {"), dashboard.indexOf(".countdown-ticker:hover"));
+  // globals.css sets `* { max-width: 100% }`; the track and both copies have to opt out of it.
+  assert.match(track, /\.ticker-track \{[^}]*width: max-content;[^}]*max-width: none;/);
+  assert.match(track, /\.ticker-track span \{[^}]*flex: none;[^}]*max-width: none;[^}]*white-space: nowrap;/);
+  // Both copies carry the same trailing gap, so the loop point is seamless.
+  assert.equal((dashboard.match(/style=\{\{ paddingRight: "48px" \}\}>\{renderInlineBold\(countdownText\)\}/g) || []).length, 2);
 });
